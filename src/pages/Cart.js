@@ -181,108 +181,113 @@ const savePendingOrder = async () => {
 
     try {
 
-        const formData = new FormData();
+        // =========================
+        // Build Multiple Webinar Array
+        // =========================
 
-        formData.append("customeremail", billing.email);
-        formData.append("billingemail", billing.email);
-        formData.append("customername", billing.name);
+        const webinarMap = {};
 
-        formData.append("country", billing.country);
-        formData.append("state", billing.state);
-        formData.append("zipcode", billing.zipcode);
+        cartItems.forEach((item) => {
 
-        formData.append("paymentstatus", "Pending");
-        formData.append("orderamount", finalTotal);
+            if (!webinarMap[item.webinarId]) {
 
-        formData.append("invoice_number", "null");
+                webinarMap[item.webinarId] = {
 
-        formData.append(
-            "order_datetimezone",
-            new Date().toUTCString()
-        );
+                    webinarId: item.webinarId,
+                    topic: item.title,
+                    webinardate: item.date,
+                    speaker: item.speaker,
+                    webinar_url: item.webinar_url,
 
-        formData.append("Website", WEBSITE);
+                    trainingOptions: []
+
+                };
+
+            }
+
+            webinarMap[item.webinarId].trainingOptions.push({
+
+                optionName: item.optionName,
+                price: Number(item.price),
+                quantity: Number(item.quantity),
+                totalPrice: Number(item.totalPrice)
+
+            });
+
+        });
+
+        const webinars = Object.values(webinarMap);
 
         // =========================
-// Build Multiple Webinar Array
-// =========================
+        // Final JSON Request
+        // =========================
+const payableAmount = Number(finalTotal).toFixed(2);
+const discountAmount = Number(discount).toFixed(2);
+        const requestBody = {
 
-const webinarMap = {};
+            customeremail: billing.email,
+            billingemail: billing.email,
+            customername: billing.name,
+            country: billing.country,
+            state: billing.state,
+            zipcode: billing.zipcode,
 
-cartItems.forEach((item) => {
+            paymentstatus: "Pending",
+            orderamount: payableAmount,
+			   discount: discountAmount,
+            invoice_number: "null",
+            order_datetimezone: new Date().toUTCString(),
+            Website: WEBSITE,
 
-    if (!webinarMap[item.webinarId]) {
-
-        webinarMap[item.webinarId] = {
-
-            webinarId: item.webinarId,
-            topic: item.title,
-            webinardate: item.date,
-            speaker: item.speaker,
-            webinar_url: item.webinar_url,
-
-            trainingOptions: []
+            webinars
 
         };
 
-    }
-
-    webinarMap[item.webinarId].trainingOptions.push({
-
-        optionName: item.optionName,
-        price: Number(item.price),
-        quantity: Number(item.quantity),
-        totalPrice: Number(item.totalPrice)
-
-    });
-
-});
-
-const webinars = Object.values(webinarMap);
-
-// send to backend
-formData.append(
-    "webinars",
-    JSON.stringify(webinars)
-);
-
-console.log("========== WEBINARS ==========");
-console.log(webinars);
-
-        console.log("=========== REQUEST ===========");
-
-        const requestObj = {};
-
-        for (const [key, value] of formData.entries()) {
-            requestObj[key] = value;
-        }
-
-        console.log(requestObj);
+        console.log("====================================");
+        console.log("ORDER REQUEST JSON");
+        console.log("====================================");
+        console.log(JSON.stringify(requestBody, null, 2));
 
         const response = await axios.post(
-		
+
             `${API_URL}/order?website=${WEBSITE}`,
-            formData,
+
+            requestBody,
+
             {
                 headers: {
-                    "Content-Type": "multipart/form-data"
+                    "Content-Type": "application/json"
                 }
             }
+
         );
 
-        console.log("=========== RESPONSE ===========");
+        console.log("====================================");
+        console.log("ORDER RESPONSE");
+        console.log("====================================");
         console.log(response.data);
-		return response.data; // <-- Return response
+
+        return response.data;
 
     } catch (error) {
 
-        console.log("=========== ERROR ===========");
+        console.log("====================================");
+        console.log("ORDER API FAILED");
+        console.log("====================================");
 
         if (error.response) {
-            console.log(error.response.data);
+
+            console.log("STATUS :", error.response.status);
+            console.log("DATA :", error.response.data);
+            console.log("HEADERS :", error.response.headers);
+
         } else {
-            console.log(error.message);
+
+            console.log(error);
+
         }
+
+        return null;
 
     }
 
@@ -293,126 +298,135 @@ const proceedToPay = async () => {
 	const isGuest =
   sessionStorage.getItem("GUEST_CHECKOUT") === "true";
 
-    if (
-        billing.name.trim() === "" ||
-        billing.contact.trim() === "" ||
-        billing.email.trim() === "" ||
-        billing.country.trim() === "" ||
-        billing.state.trim() === "" ||
-        billing.city.trim() === "" ||
-        billing.zipcode.trim() === ""
-    ) {
-        setMessage("Please fill all billing details.");
-        return;
-    }
+		if (
+			billing.name.trim() === "" ||
+			billing.contact.trim() === "" ||
+			billing.email.trim() === "" ||
+			billing.country.trim() === "" ||
+			billing.state.trim() === "" ||
+			billing.city.trim() === "" ||
+			billing.zipcode.trim() === ""
+		) {
+			setMessage("Please fill all billing details.");
+			return;
+		}
 
-    // Save Billing
-    sessionStorage.setItem(
-        "billingDetails",
-        JSON.stringify(billing)
-    );
+			// Save Billing
+			sessionStorage.setItem(
+				"billingDetails",
+				JSON.stringify(billing)
+			);
 
-    sessionStorage.setItem(
-        "cart",
-        JSON.stringify(cartItems)
-    );
+			sessionStorage.setItem(
+				"cart",
+				JSON.stringify(cartItems)
+			);
 
-    sessionStorage.setItem("subtotal", grandTotal);
-    sessionStorage.setItem("discount", discount);
-    sessionStorage.setItem("grandTotal", finalTotal);
-    sessionStorage.setItem("couponCode", discount > 0 ? couponCode : "");
+			sessionStorage.setItem("subtotal", grandTotal);
+			sessionStorage.setItem("discount", discount);
+			sessionStorage.setItem("grandTotal", finalTotal);
+			sessionStorage.setItem("couponCode", discount > 0 ? couponCode : "");
 
-    sessionStorage.setItem(
-        "order_datetimezone",
-        new Date().toUTCString()
-    );
+			sessionStorage.setItem(
+				"order_datetimezone",
+				new Date().toUTCString()
+			);
 
-    sessionStorage.setItem(
-        "invoice_number",
-        "null"
-    );
+			sessionStorage.setItem(
+				"invoice_number",
+				"null"
+			);
 
-    // Save Pending Order
+			// Save Pending Order
   
 	
 	
 	
-	if (isGuest) {
+			if (isGuest) 
+			{
 
-    const password =
-        billing.name.replace(/\s/g, "") +
-        Math.floor(1000 + Math.random() * 9000);
+					const password =
+						billing.name.replace(/\s/g, "") +
+						Math.floor(1000 + Math.random() * 9000);
 
-    const formData = new FormData();
+					const formData = new FormData();
 
-    formData.append("Name", billing.name);
-    formData.append("Email", billing.email);
-    formData.append("Password", password);
-    formData.append("Contact", billing.contact);
-    formData.append("Role", "");
-    formData.append("UserType", "Attendee");
-    formData.append("Website", WEBSITE);
+					formData.append("Name", billing.name);
+					formData.append("Email", billing.email);
+					formData.append("Password", password);
+					formData.append("Contact", billing.contact);
+					formData.append("Role", "");
+					formData.append("UserType", "Attendee");
+					formData.append("Website", WEBSITE);
 
-    try {
-		
-		setMessage("");
-		setMessageType("");
+				try {
+					
+							setMessage("");
+							setMessageType("");
 
-        const registerResponse = await axios.post(
-            `${API_URL}/register`,
-            formData,
-            {
-                headers: {
-                    "Content-Type": "multipart/form-data"
-                }
-            }
-        );
+							const registerResponse = await axios.post(
+								`${API_URL}/register`,
+								formData,
+								{
+									headers: {
+										"Content-Type": "multipart/form-data"
+									}
+								}
+							);
 
-        if (registerResponse.data.success) {
+							if (registerResponse.data.success) {
 
-            setMessage("");
-			setMessageType("");
+								setMessage("");
+								setMessageType("");
 
-			sessionStorage.setItem(
-				"USERINFO",
-				JSON.stringify(registerResponse.data.message)
-			);
+								sessionStorage.setItem(
+									"USERINFO",
+									JSON.stringify(registerResponse.data.message)
+								);
 
-        }
+							}
 
-    } catch (error) {
+					} catch (error) 
+					{
 
-    if (error.response?.status === 203) {
+						if (error.response?.status === 203) {
 
-        setMessage(
-            error.response.data.message ||
-            "User already registered."
-        );
+							setMessage(
+								error.response.data.message ||
+								"User already registered."
+							);
 
-        setMessageType("error");
+							setMessageType("error");
 
-        return;
-    }
+							return;
+						}
 
-    setMessage("Registration failed.");
-    setMessageType("error");
+						setMessage("Registration failed.");
+						setMessageType("error");
 
-    console.log(error);
-}
+						console.log(error);
+					}
 
-	}
+			}
 	
 	//const insertId = response.data.insert_id;
 	
 	const response = await savePendingOrder();
 
-	console.log("FULL RESPONSE:", response);
+if (!response) {
+    alert("Unable to save order.");
+    return;
+}
 
-	const insertId = response[0][0].message.id;
+console.log("FULL RESPONSE");
+console.log(response);
 
-	console.log("Insert ID:", insertId);
+// according to your API response
+const insertId = response[0][0].message.id;
 
-	sessionStorage.setItem("orderId", insertId);
+console.log("Insert ID :", insertId);
+
+sessionStorage.setItem("orderId", insertId);
 
 
     // Go to Order Review
@@ -422,10 +436,10 @@ const proceedToPay = async () => {
   return (
     <>
 	
-		<section class="section-top">
-			<div class="container">
-				<div class="col-lg-10 offset-lg-1 text-center">
-					<div class="section-top-title wow fadeInRight" data-wow-duration="1s" data-wow-delay="0.3s" data-wow-offset="0">
+		<section className="section-top">
+			<div className="container">
+				<div className="col-lg-10 offset-lg-1 text-center">
+					<div className="section-top-title wow fadeInRight" data-wow-duration="1s" data-wow-delay="0.3s" data-wow-offset="0">
 						<h1>Your Shopping Cart</h1>
 						
 					</div>
@@ -534,9 +548,32 @@ const proceedToPay = async () => {
 
 
 .coupon-area{
-    display: flex;
-    gap: 10px;
-    margin-top: 25px;
+    display:flex;
+    flex-wrap:wrap;
+    gap:10px;
+    margin-top:25px;
+}
+
+.coupon-input{
+    flex:1;
+    min-width:220px;
+}
+
+.apply-btn{
+    white-space:nowrap;
+}
+
+@media(max-width:576px){
+
+    .coupon-area{
+        flex-direction:column;
+    }
+
+    .coupon-input,
+    .apply-btn{
+        width:100%;
+    }
+
 }
 
 .coupon-input{
@@ -939,15 +976,54 @@ const proceedToPay = async () => {
         font-size: 15px;
     }
 }
+
+
+
+@media (max-width:991px){
+
+    .billing-box{
+        margin-top:30px;
+    }
+
+    .grand-total{
+        text-align:left;
+    }
+
+}
+
+@media (max-width:767px){
+
+    .cart-table thead{
+        display:none;
+    }
+
+    .cart-table,
+    .cart-table tbody,
+    .cart-table tr,
+    .cart-table td{
+        display:block;
+        width:100%;
+    }
+
+    .cart-table tr{
+        border:1px solid #eee;
+        border-radius:10px;
+        padding:15px;
+        margin-bottom:15px;
+    }
+
+}
+
+
 `}</style>
 		
 		
 		<section class="our_event section-padding">
 			<div class="container">
-				<div class="row">
+				<div class="row g-4">
 
 
-    <div class="col-lg-8">
+    <div class="col-12 col-lg-8">
 
         <div class="cart-wrapper">
 
@@ -958,7 +1034,9 @@ const proceedToPay = async () => {
                 Cart updated..
             </div>
 
-            <table class="cart-table">
+            <div className="table-responsive">
+
+			<table className="table cart-table align-middle">
 
                 <thead>
                     <tr>
@@ -993,7 +1071,8 @@ const proceedToPay = async () => {
 					  </td>
 
 					  <td>
-						  <input
+						 <input
+    className="form-control"
 							type="number"
 							min="1"
 							value={item.quantity}
@@ -1041,10 +1120,11 @@ const proceedToPay = async () => {
 				</tbody>
             </table>
 
-           
+           </div>
             <div className="coupon-area">
 
 				<input
+    className="form-control"
 					type="text"
 					className="coupon-input"
 					placeholder="Coupon Code"
@@ -1135,13 +1215,14 @@ const proceedToPay = async () => {
 
     </div>
 
-    <div class="col-lg-4">
+    <div class="col-12 col-lg-4">
 
         <div class="billing-box">
 
             <h3>BILLING DETAILS</h3>
 
-            <input
+           <input
+    className="form-control"
 				type="text"
 				placeholder="Your Name"
 				value={billing.name}
@@ -1149,7 +1230,8 @@ const proceedToPay = async () => {
 					setBilling({...billing,name:e.target.value})
 				}
 			/>
-            <input
+           <input
+    className="form-control"
 				type="text"
 				placeholder="Your Contact Number"
 				value={billing.contact}
@@ -1159,6 +1241,7 @@ const proceedToPay = async () => {
 			/>
 			
             <input
+    className="form-control"
 				type="email"
 				placeholder="Shipping Email"
 				value={billing.email}
@@ -1183,7 +1266,8 @@ const proceedToPay = async () => {
 					{message}
 				</div>
 			)}
-           <input
+          <input
+    className="form-control"
 				type="text"
 				placeholder="Address 1"
 				value={billing.address1}
@@ -1193,6 +1277,7 @@ const proceedToPay = async () => {
 			/>
 			
 			<input
+    className="form-control"
 				type="text"
 				placeholder="Address 2"
 				value={billing.address2}
@@ -1205,6 +1290,7 @@ const proceedToPay = async () => {
             
 
             <select
+    className="form-select"
 					  value={billing.country}
 					  onChange={(e) => {
 
@@ -1228,6 +1314,7 @@ const proceedToPay = async () => {
 			</select>
 
 				<select
+    className="form-select"
 				  value={billing.state}
 				  onChange={(e) => {
 
@@ -1248,7 +1335,8 @@ const proceedToPay = async () => {
 				  ))}
 			</select>
 
-            <input
+           <input
+    className="form-control"
 				type="text"
 				placeholder="Your City"
 				value={billing.city}
@@ -1262,6 +1350,7 @@ const proceedToPay = async () => {
            
 		   
 		   <input
+    className="form-control"
 				type="text"
 				placeholder="Your Zipcode"
 				value={billing.zipcode}
@@ -1274,7 +1363,7 @@ const proceedToPay = async () => {
 			/>
 
           <button
-				className="pay-btn"
+    className="btn btn-primary w-100 pay-btn"
 				onClick={proceedToPay}
 			>
 				Proceed To Pay

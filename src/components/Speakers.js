@@ -36,6 +36,14 @@ useEffect(() => {
   return (
      <>
 	 
+	 <style>{`
+	 
+	 .single_blog {
+    
+    margin-bottom: 0px;
+	 }
+	 `}</style>
+	 
 	 <Helmet>
         <title>Industry Expert Speakers | Profs Training Webinars </title>
         <meta
@@ -74,46 +82,55 @@ useEffect(() => {
 
     speakers.map((item) => (
 
-      <div
-        className="col-lg-3 col-sm-6 col-xs-12 wow fadeInUp"
-        key={item.id}
-      >
-        <div className="single_blog">
+<div
+  className="col-lg-3 col-sm-6 col-xs-12 wow fadeInUp mb-4"
+  key={item.id}
+>
+  <Link
+    to={`/speaker-details/${item.id}`}
+    style={{
+      textDecoration: "none",
+      color: "inherit",
+      display: "block",
+      height: "100%",
+    }}
+  >
+    <div className="single_blog h-100 d-flex flex-column">
 
-          <Link to={`/speaker-details/${item.id}`}>
-            <img
-              src={item.photo}
-              className="img-fluid"
-              alt={item.name}
-             
-            />
-          </Link>
+       <img
+        src={item.photo}
+        className="img-fluid w-100"
+        alt={item.name}
+        style={{
+            height: "210px",
+            objectFit: "cover"
+        }}
+    />
 
-          <div className="content_box text-center">
+      <div className="content_box text-center d-flex flex-column justify-content-between">
 
-            <h2>
-              <Link
-                to={`/speaker-details/${item.id}`}
-                style={{
-                  color: "#222",
-                  textDecoration: "none"
-                }}
-              >
-                {item.name}
-              </Link>
-            </h2>
+        <h2
+  className="fw-semibold mb-2"
+  style={{
+    fontSize: "18px",
+    lineHeight: "1.3",
+    minHeight: "36px",
+    wordBreak: "break-word",
+    overflowWrap: "break-word"
+  }}
+>
+  {item.name}
+</h2>
 
-            <Link
-              className="btn_one"
-              to={`/speaker-details/${item.id}`}
-            >
-              Read More <i className="ti-arrow-top-right"></i>
-            </Link>
+         <h6 className="text-uppercase text-primary mb-0">
+            {item.industry}
+        </h6>
 
-          </div>
-
-        </div>
       </div>
+
+    </div>
+  </Link>
+</div>
 
     ))
 

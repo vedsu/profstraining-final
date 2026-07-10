@@ -159,30 +159,32 @@ const onDemandWebinars = webinars.filter(
   
   
   
-   if (window.$ && window.$.fn.owlCarousel) {
-    window.$("#testimonial-slider2").owlCarousel({
-      items: 2,
-      loop: true,
-      autoplay: true,
-      autoplayTimeout: 3000,
-      margin: 30,
-      nav: true,
-      dots: true,
-      responsive: {
-        0: {
-          items: 1,
-        },
-        768: {
-          items: 2,
-        },
-        1200: {
-          items: 3,
-        },
-      },
-    });
-  } else {
-    console.log("Owl Carousel not loaded");
-  }
+	if (window.$ && window.$.fn.owlCarousel) 
+	{
+
+		  const $slider = window.$("#testimonial-slider2");
+
+		  if ($slider.hasClass("owl-loaded")) {
+			$slider.data("owlCarousel").destroy();
+			$slider.removeClass("owl-loaded");
+			$slider.find(".owl-wrapper-outer").children().unwrap();
+		  }
+
+		  $slider.owlCarousel({
+			items: 2,
+			itemsDesktop: [1400, 2],
+			itemsDesktopSmall: [1199, 3],
+			itemsTablet: [1024, 2],
+			itemsMobile: [767, 1],
+
+			pagination: true,
+			navigation: true,
+			navigationText: ["", ""],
+			slideSpeed: 1000,
+			autoPlay: true
+		  });
+
+	}
 
 }, 
  []);
@@ -191,6 +193,96 @@ const onDemandWebinars = webinars.filter(
   return (
 
   <>
+  
+  <style>{`
+  /* iPad Pro */
+/* ===========================
+   iPad Pro (768px - 1194px)
+=========================== */
+
+@media only screen and (min-width:768px) and (max-width:1194px){
+
+    /* Hero Section */
+    .home_bg{
+        padding:60px 0;
+        min-height:auto !important;
+        height:auto !important;
+    }
+
+    /* Hide left image column */
+    .home_bg .row > div:first-child{
+        display:none !important;
+    }
+
+    /* Right column full width */
+    .home_bg .row > div:last-child{
+        flex:0 0 100%;
+        max-width:100%;
+    }
+
+    /* Hero Content */
+    .hero-right{
+        width:100%;
+        max-width:900px;
+        margin:0 auto;
+        padding:0;
+    }
+
+    /* Search Box */
+    .home_sb2{
+        margin:0 0 25px;
+    }
+
+    .banner_subs2{
+        display:flex;
+        width:100%;
+    }
+
+    .home_si2{
+        flex:1;
+        height:52px;
+        font-size:15px;
+    }
+
+    .subscribe__btn{
+        height:52px;
+        padding:0 25px;
+        white-space:nowrap;
+    }
+
+    /* Cards */
+    .hero-boxes{
+        display:grid;
+        grid-template-columns:repeat(3,1fr);
+        gap:18px;
+    }
+
+    .hero-card{
+        width:100%;
+        min-height:180px;
+        margin:0;
+    }
+
+    .card-three{
+        grid-column:auto;
+    }
+
+    .hero-card h5{
+        font-size:18px;
+    }
+
+    .hero-card p{
+        font-size:14px;
+        line-height:1.6;
+    }
+	
+	 
+	
+	
+	   
+ 
+}
+  `}</style>
   
 	<Helmet>
         <title>Expert-Led Compliance Webinars Online | Profs Training </title>
@@ -209,27 +301,90 @@ const onDemandWebinars = webinars.filter(
   }}>
 		<div className="container">
 			<div className="row">
-				<div className="col-lg-6 col-sm-12 col-xs-12">
+				<div className="col-lg-6 col-md-6 col-12">
 					<div className="hero-text-img2">
 						<img src="/assets/img/home-img1.png" className="img-fluid" alt="" />
 					</div>
 				</div>
-				<div className="col-lg-6 col-sm-12 col-xs-12">
-					<div className="hero-text2 ht_top">
-						<h1>Expand Your Compliance Expertise Through Interactive Expert-Led Webinars</h1>
-						<p>
-							Stay informed and competitive with live and on-demand webinars covering Healthcare, HR, Pharmaceuticals, Compliance, and Corporate Training, led by experienced industry professionals.
-						</p>
-					</div>
-					<div className="home_sb2">
-						<form action="#" className="banner_subs2">
-							<input type="text" className="form-control home_si2"  placeholder="Search your webinar here"  value={searchKeyword} onChange={(e) => setSearchKeyword(e.target.value)} />
-							<button type="button" className="subscribe__btn" onClick={() => navigate(`/webinars?keyword=${encodeURIComponent(searchKeyword)}`)} > Search <i className="fa fa-paper-plane-o"></i>
-							</button>
-						</form>
-					</div>
-					
-				</div>
+				<div className="col-lg-6 col-md-6 col-12">
+
+    <div className="hero-right">
+
+        <div className="hero-boxes">
+		
+		 <div className="hero-card card-two">
+                <div className="hero-icon">
+                    <i className="fa fa-desktop"></i>
+                </div>
+
+                <div>
+                    <h5>Live Webinars</h5>
+                    <p>
+                        Join live interactive sessions with industry professionals.
+                    </p>
+                </div>
+            </div>
+
+            <div className="hero-card card-one">
+                <div className="hero-icon">
+                    <i className="fa fa-video-camera"></i>
+                </div>
+
+                <div>
+                    <h5>Recorded Webinars</h5>
+                    <p>
+                        Watch expert-led recorded webinars anytime at your convenience.
+                    </p>
+                </div>
+            </div>
+
+           
+
+            <div className="hero-card card-three">
+                <div className="hero-icon">
+                    <i className="fa fa-handshake-o"></i>
+                </div>
+
+                <div>
+                    <h5>Sponsorship Program</h5>
+                    <p>
+                        Promote your business through webinar sponsorship opportunities.
+                    </p>
+                </div>
+            </div>
+
+        </div>
+
+        <div className="home_sb2 mt-4">
+
+            <form className="banner_subs2">
+
+                <input
+                    type="text"
+                    className="form-control home_si2"
+                    placeholder="Search Your Webinar Here"
+                    value={searchKeyword}
+                    onChange={(e)=>setSearchKeyword(e.target.value)}
+                />
+
+                <button
+                    type="button"
+                    className="subscribe__btn"
+                    onClick={() =>
+                        navigate(`/webinars?keyword=${encodeURIComponent(searchKeyword)}`)
+                    }
+                >
+                    Search
+                    <i className="fa fa-paper-plane"></i>
+                </button>
+
+            </form>
+
+        </div>
+
+    </div>
+
+</div>
 			</div>
 		</div>
 	</section>
@@ -907,6 +1062,9 @@ const onDemandWebinars = webinars.filter(
         box-shadow: 0 0 0 0 rgba(108,99,255,0);
     }
 }
+
+}
+
 	`}</style>
 
 

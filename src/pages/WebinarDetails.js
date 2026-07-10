@@ -2,14 +2,17 @@ import React, { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 
 import axios from "axios";
+import { decode } from "html-entities";
 import { API_URL, WEBSITE } from "../config";
+
+
 
 
 function WebinarDetails() {
 
   const { slug } = useParams();
   const navigate = useNavigate();
-
+const [showFullBio, setShowFullBio] = useState(false);
   const [webinar, setWebinar] = useState(null);
   
   const [total, setTotal] = useState(0);
@@ -206,7 +209,7 @@ const handleModalRegister = async (e) => {
 };
 
 
-
+console.log(decode(webinar.description));
 
 const addToCart = () => {
 
@@ -401,10 +404,16 @@ const addToCart = () => {
 
 
 .cart-btn-area{
-    padding: 0 20px 20px;
-    text-align: right;
+    padding:20px;
+    display:flex;
+    flex-direction:column;
+    gap:12px;
 }
 
+.cart-btn-area .cart-btn{
+    width:100%;
+    margin:0 !important;
+}
 .cart-btn{
     display: inline-block;
     background: linear-gradient(90deg,#5663e9,#6c63ff);
@@ -525,6 +534,101 @@ const addToCart = () => {
     font-size:30px;
     cursor:pointer;
 }
+
+@media only screen
+and (min-width: 834px)
+and (max-width: 1194px) {
+
+  .button-group {
+    display: flex;
+    gap: 10px;
+    flex-wrap: nowrap;
+  }
+
+  .button-group .btn {
+    flex: 1;
+    padding: 12px 6px;
+    font-size: 13px;
+  }
+
+}
+
+/* ===========================
+   Responsive
+=========================== */
+
+@media (max-width:1199px){
+
+.training-options-box{
+    width:100%;
+}
+
+.training-item{
+    padding:14px 15px;
+}
+
+.training-left{
+    width:60%;
+    font-size:14px;
+}
+
+.training-right{
+    gap:8px;
+}
+
+.training-price{
+    min-width:55px;
+    font-size:15px;
+}
+
+.cart-btn-area{
+    padding:15px;
+}
+
+.cart-btn{
+    width:100%;
+}
+
+}
+
+@media (max-width:991px){
+
+.training-options-box{
+    margin-top:30px;
+}
+
+.cart-btn{
+    width:100%;
+}
+
+}
+
+@media (max-width:767px){
+
+.training-item{
+    flex-wrap:wrap;
+    align-items:flex-start;
+}
+
+.training-left{
+    width:100%;
+    margin-bottom:10px;
+}
+
+.training-right{
+    width:100%;
+    justify-content:space-between;
+}
+
+.training-total{
+    flex-direction:row;
+}
+
+.cart-btn-area{
+    padding:15px;
+}
+
+}
 	 `}</style>
 
 	
@@ -599,6 +703,90 @@ const addToCart = () => {
     height:18px;
     cursor:pointer;
 }
+
+.detail-icon{
+    font-size:16px;
+   color: #cdc4c4;
+    margin-right:15px;
+    margin-top:4px;
+    flex-shrink:0;
+}
+
+button.btn_one.webinar-details {
+    padding: 8px 20px !important;
+    font-size: 15px;
+    border-radius: 4px;
+    min-width: 140px;
+}
+
+
+
+
+
+.webinar-description{
+    font-size:16px;
+    line-height:1.9;
+}
+
+.webinar-description p{
+    margin-bottom:18px;
+}
+
+.webinar-description ul{
+    margin:15px 0;
+    padding-left:22px;
+}
+
+.webinar-description li{
+    list-style:disc;
+    margin-bottom:8px;
+}
+
+.webinar-description strong{
+    font-weight:700;
+}
+
+
+
+.speaker-section{
+    margin-top:25px;
+}
+
+.speaker-bio{
+    overflow:hidden;
+    transition:all .4s ease;
+    line-height:1.9;
+    font-size:16px;
+    color:#444;
+}
+
+/* Show only first 8 lines */
+.speaker-bio.collapsed{
+    display:-webkit-box;
+    -webkit-box-orient:vertical;
+    -webkit-line-clamp:8;
+    overflow:hidden;
+}
+
+/* Full text */
+.speaker-bio.expanded{
+    display:block;
+}
+
+.read-more-btn{
+    padding:0;
+    margin-top:15px;
+    font-weight:600;
+    color:#525fe1;
+    text-decoration:none;
+    border:none;
+    background:none;
+}
+
+.read-more-btn:hover{
+    color:#f26b65;
+    text-decoration:underline;
+}
 		
 	 `}</style>
 		
@@ -608,63 +796,182 @@ const addToCart = () => {
 					<div className="col-12 col-lg-8">
 						<div className="single_event_single">
 							
-							<div className="single_event_text_single">
-							
-								<span>
-									  <i className="fa fa-calendar"></i>
+							<div className="card shadow-sm border-0 mb-4 webinar-info-card">
 
-									  {new Date(webinar.date).toLocaleDateString("en-US", {
-										month: "long",
-										day: "numeric",
-										year: "numeric",
-									  })}
+  <div className="card-body">
 
-									  {" , "}
-									    
-                 
-									{new Date(`2000-01-01 ${webinar.time}`).toLocaleTimeString("en-US", {
-										hour: "2-digit",
-										minute: "2-digit",
-										hour12: true,
-									  })} ET
+    <div className="row g-4">
+
+      {/* Date */}
+      {/* Date */}
+<div className="col-lg-3 col-md-6 col-12">
+  <div className="d-flex">
+    <i className="fa fa-calendar detail-icon"></i>
+
+    <div>
+      {webinar.sessionLive ? (
+        <>
+          <small className="text-muted d-block">
+            Date
+          </small>
+
+          <strong>
+            {new Date(webinar.date).toLocaleDateString("en-US", {
+              weekday: "long",
+              month: "long",
+              day: "numeric",
+              year: "numeric",
+            })}
+          </strong>
+        </>
+      ) : (
+        <>
+          <small className="text-muted d-block">
+            Available
+          </small>
+
+          <strong>
+            All Days
+          </strong>
+        </>
+      )}
+    </div>
+  </div>
+</div>
+
+
+      {/* Time */}
+
+      <div className="col-lg-3 col-md-6 col-12">
+
+        <div className="d-flex">
+
+          <i className="fa fa-clock-o detail-icon"></i>
+
+          <div>
+ {webinar.sessionLive ? (
+                <>
+            <small className="text-muted d-block">
+              Time
+            </small>
+
+            <strong>
+
+             
+                  {new Date(`2000-01-01 ${webinar.time}`).toLocaleTimeString(
+                    "en-US",
+                    {
+                      hour:"2-digit",
+                      minute:"2-digit",
+                      hour12:true,
+                    }
+                  )} ET
+				   </strong>
+                </>
+              ) : (
+                <>
+				  <small className="text-muted d-block">
+              Access
+            </small>
+                 <strong> 6 Months
+				 </strong>
+                </>
+              )}
+
+           
+
+          </div>
+
+        </div>
+
+      </div>
+
+
+      {/* Duration */}
+
+      <div className="col-lg-3 col-md-6 col-12">
+
+        <div className="d-flex">
+
+         <i className="fa fa-hourglass-half detail-icon"></i>
+
+          <div>
+
+            <small className="text-muted d-block">
+              Duration
+            </small>
+
+            <strong>
+
               
-									 
-								</span>
-								<span>
-								  <i className="fa fa-clock-o"></i>
-								  {webinar.duration} Minutes
-								</span>
-								<span>
-								  <i className="fa fa-calendar-plus-o"></i>
-								  {webinar.category}
-								</span>
-								<span>
-								  <i className="fa fa-laptop"></i>
-								
-								   {webinar.sessionLive === true
-										? "Live Webinar"
-										: "On-Demand Webinar"}
-								</span>
-									
-								<button
-								  onClick={() =>
-									window.open(
-									  `/order-form/${webinar.webinar_url}`,
-									  "_blank"
-									)
-								  }
-								  className="btn_one"
-								>
-								  Order Form
-								</button>
-								
-								 <div
-								  dangerouslySetInnerHTML={{
-									__html: webinar.description,
-								  }}
-								/>
-							</div>
-						</div>
+                {webinar.duration} Minutes
+
+            </strong>
+
+          </div>
+
+        </div>
+
+      </div>
+
+
+      {/* Webinar ID */}
+
+      <div className="col-lg-3 col-md-6 col-12">
+
+        <div className="d-flex">
+
+          <i className="fa fa-id-card detail-icon"></i>
+
+          <div>
+
+            <small className="text-muted d-block">
+              Webinar ID
+            </small>
+
+            <strong>
+              {`PT${webinar.speaker_id}00${webinar.id}`}
+            </strong>
+
+          </div>
+
+        </div>
+
+      </div>
+
+    </div>
+
+    <hr />
+
+    <div className="text-lg-end text-center">
+
+      <button
+        className="btn_one webinar-details"
+        onClick={() =>
+          window.open(
+            `/order-form/${webinar.webinar_url}`,
+            "_blank"
+          )
+        }
+      >
+        Order Form
+      </button>
+
+    </div>
+
+  </div>
+
+</div>
+
+<div
+  className="webinar-description"
+  dangerouslySetInnerHTML={{
+    __html: decode(webinar.description || "").replace(
+      /(<li>[\s\S]*?<\/li>)+/g,
+      (match) => `<ul>${match}</ul>`
+    ),
+  }}
+/>					</div>
                             <div className="course-details-content section-bg">
                                 <ul className="nav nav-tabs" role="tablist">
                                   
@@ -694,12 +1001,26 @@ const addToCart = () => {
                                                     <span className="details">{webinar.industry}</span>
                                                 </div>
                                             </div>
-                                           <div
-											  className="speaker-bio"
-											  dangerouslySetInnerHTML={{
-												__html: webinar.speaker_bio || ""
-											  }}
-											/>
+												<div className="speaker-section">
+
+  <div
+    className={`speaker-bio ${showFullBio ? "expanded" : "collapsed"}`}
+    dangerouslySetInnerHTML={{
+      __html: decode(webinar.speaker_bio || ""),
+    }}
+  />
+
+  {decode(webinar.speaker_bio || "").trim() !== "" && (
+    <button
+      type="button"
+      className="btn btn-link read-more-btn"
+      onClick={() => setShowFullBio(!showFullBio)}
+    >
+      {showFullBio ? "Show Less ▲" : "Read More ▼"}
+    </button>
+  )}
+
+</div>
 
                                           
                                         </div>
