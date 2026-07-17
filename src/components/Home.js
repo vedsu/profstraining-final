@@ -643,21 +643,29 @@ const onDemandWebinars = webinars.filter(
 
 						  upcomingWebinars.slice(0, 5).map((item) => {
 
-							const webinarDate = new Date(item.date);
+							    // DB Date
+								
+								console.log(item.date);
+								console.log(item);
+const [year, monthNo, day] = item.date.split("-");
 
-							const month = webinarDate.toLocaleString("en-US", {
-							  month: "short",
-							}).toUpperCase();
+const months = [
+  "JAN", "FEB", "MAR", "APR", "MAY", "JUN",
+  "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"
+];
 
-							const day = webinarDate.getDate();
+const month = months[parseInt(monthNo, 10) - 1];
 
-							const daysLeft = Math.max(
-							  0,
-							  Math.ceil(
-								(webinarDate - new Date()) /
-								(1000 * 60 * 60 * 24)
-							  )
-							);
+// Days Left
+const webinarDate = new Date(item.date);
+
+const daysLeft = Math.max(
+  0,
+  Math.ceil(
+    (webinarDate.getTime() - new Date().getTime()) /
+    (1000 * 60 * 60 * 24)
+  )
+);
 
 					
                      return (
@@ -679,14 +687,10 @@ const onDemandWebinars = webinars.filter(
 									 <h3>{item.topic}</h3>
 
 									<div className="webinar-meta">
-									  <span>
-										<i className="fa fa-calendar"></i>
-										{new Date(item.date).toLocaleDateString("en-US", {
-											month: "short",
-											day: "numeric",
-											year: "numeric",
-										  })}
-									  </span>
+									<span>
+										  <i className="fa fa-calendar"></i>
+										  {`${month} ${day}, ${year}`}
+										</span>
 
 									  <span>
 										<i className="fa fa-clock-o"></i>
@@ -766,13 +770,14 @@ const onDemandWebinars = webinars.filter(
 
 				  onDemandWebinars.slice(0, 5).map((item) => {
 
-					const webinarDate = new Date(item.date);
+					const [year, monthNo, day] = item.date.split("-");
 
-					const month = webinarDate.toLocaleString("en-US", {
-					  month: "short",
-					}).toUpperCase();
+const months = [
+  "JAN", "FEB", "MAR", "APR", "MAY", "JUN",
+  "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"
+];
 
-					const day = webinarDate.getDate();
+const month = months[parseInt(monthNo, 10) - 1];
 					  
 					return (
 					
@@ -796,14 +801,10 @@ const onDemandWebinars = webinars.filter(
 
                                 <div className="webinar-meta">
 
-								    <span>
-									  <i className="fa fa-calendar"></i>
-									  {new Date(item.date).toLocaleDateString("en-US", {
-										month: "short",
-										day: "numeric",
-										year: "numeric",
-									  })}
-									</span>
+								    									<span>
+  <i className="fa fa-calendar"></i>
+  {`${month} ${day}, ${year}`}
+</span>
 									<span>
 									  <i className="fa fa-clock-o"></i>
 									  {new Date(`2000-01-01 ${item.time}`).toLocaleTimeString("en-US", {
@@ -860,6 +861,14 @@ const onDemandWebinars = webinars.filter(
             </div>
 
         </div>
+		
+		<div className="row justify-content-center mt-4">
+				 <div className="col-10 col-sm-6 col-md-4 text-center">
+					<a href="/Speakers" className="btn_one w-100 py-2">
+						View All Webinars
+					</a>
+				</div>
+			</div>
 
     </div>
 
