@@ -933,9 +933,9 @@ button.btn_one.webinar-details {
               Webinar ID
             </small>
 
-          <strong>
-  {`${webinar.speaker_id}00${webinar.id}`.replace(/[A-Za-z_]/g, "")}
-</strong>
+			<strong>
+			  {`${webinar.speaker_id}00${webinar.id}`.replace(/[A-Za-z_]/g, "")}
+			</strong>
 
           </div>
 
