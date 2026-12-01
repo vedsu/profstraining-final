@@ -7,14 +7,21 @@ function Navbar() {
 	
 	const navigate = useNavigate();
 
-	const userInfo = JSON.parse(
-	  sessionStorage.getItem("USERINFO") || "null"
-	);
-
+	const [userInfo, setUserInfo] = useState(() => {
+		
+	  return JSON.parse(sessionStorage.getItem("USERINFO") || "null");
+	  
+	});
+		
+	
 	const logout = () => {
 	  sessionStorage.removeItem("USERINFO");
+	  sessionStorage.removeItem("AUTH_TOKEN");
+
+	  setUserInfo(null);
+	  window.dispatchEvent(new Event("authChanged"));
+
 	  navigate("/");
-	  window.location.reload();
 	};
 
 
@@ -45,6 +52,22 @@ useEffect(() => {
   return () => {
     clearTimeout(timer);
     window.removeEventListener("cartUpdated", updateCartCount);
+  };
+}, []);
+
+
+
+useEffect(() => {
+  const updateUserInfo = () => {
+    setUserInfo(
+      JSON.parse(sessionStorage.getItem("USERINFO") || "null")
+    );
+  };
+
+  window.addEventListener("authChanged", updateUserInfo);
+
+  return () => {
+    window.removeEventListener("authChanged", updateUserInfo);
   };
 }, []);
 	
@@ -87,8 +110,8 @@ useEffect(() => {
               <div className="site-logo">
                 <a href="/">
                   <img
-                    src="https://profstraining.com/img/New%20Pharma%20Profs%20(1).png"
-                    alt="Logo"
+                    src="https://allconference.s3.amazonaws.com/New%20Pharma%20Profs%20(1).png?AWSAccessKeyId=AKIA4JNMSYDOKTNH5XP2&Expires=2072282731&Signature=41z%2BY02FDCYnY/wZcky7s4%2BLB/A%3D"
+                    alt="ProfsTraining"
                   />
                 </a>
               </div>
@@ -105,7 +128,7 @@ useEffect(() => {
                     <ul>
                       <li><a href="/webinars">All</a></li>
                       <li><a href="/live-webinars">Live Webinars</a></li>
-                      <li><a href="/on-demand-webinars">On Demand Webinars</a></li>
+                      <li><a href="/on-demand-webinars">Recorded Webinars</a></li>
 					   <li><a href="/newsletters">Newsletters</a></li>
                     </ul>
                   </li>
@@ -187,19 +210,15 @@ useEffect(() => {
 
 			</div>
             <ul className="mobile_menu">
-  <li><Link to="/">Home</Link></li>
-  <li><Link to="/about">About</Link></li>
-
- 
-      <li><Link to="/webinars">All Webinars</Link></li>
-      <li><Link to="/live-webinars">Live Webinars</Link></li>
-      <li><Link to="/on-demand-webinars">On Demand Webinars</Link></li>
-      <li><Link to="/newsletters">Newsletters</Link></li>
-    
-
-  <li><Link to="/speakers">Speakers</Link></li>
-  <li><Link to="/faq">Faq</Link></li>
-  <li><Link to="/contact">Contact</Link></li>
+				<li><Link to="/">Home</Link></li>
+				<li><Link to="/about">About</Link></li>
+			    <li><Link to="/webinars">All Webinars</Link></li>
+			    <li><Link to="/live-webinars">Live Webinars</Link></li>
+			    <li><Link to="/on-demand-webinars">Recorded Webinars</Link></li>
+			    <li><Link to="/newsletters">Newsletters</Link></li>
+       		    <li><Link to="/speakers">Speakers</Link></li>
+				<li><Link to="/faq">Faq</Link></li>
+				<li><Link to="/contact">Contact</Link></li>
 
   {/* Login State */}
   {!userInfo ? (

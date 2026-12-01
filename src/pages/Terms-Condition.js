@@ -2,9 +2,42 @@
 import { useEffect, useState } from "react";
 import { Helmet } from "react-helmet-async";
 import axios from "axios";
-
+import { API_URL, WEBSITE } from "../config";
 
 function Terms() {
+	
+  const [terms, setTerms] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState("");
+
+
+  // =====================================================
+  // GET PRIVACY POLICY
+  // =====================================================
+
+
+useEffect(() => {
+  axios
+    .get(`${API_URL}/terms-conditions?Website=${WEBSITE}`)
+    .then((res) => {
+		
+      console.log("Terms Conditions RESPONSE:", res.data);
+
+      if (res.data?.status === true && res.data?.data) {
+        setTerms(res.data.data);
+      } else {
+        setTerms(null);
+        setErrorMessage("Terms Conditions is not available.");
+      }
+    })
+    .catch((error) => {
+      console.error("Terms Conditions API ERROR:", error);
+      setErrorMessage("Unable to load Terms Conditions.");
+    })
+    .finally(() => {
+      setLoading(false);
+    });
+}, []);
  
   return (
     <>
@@ -33,8 +66,8 @@ function Terms() {
 		
 		<style>{`
 		.ll ul {
-    list-style: disc;
-}
+				list-style: disc;
+			}
 		`}</style>
 
 
@@ -51,14 +84,26 @@ function Terms() {
 					<div className="card border-0 shadow-lg rounded-4">
 
 						<div className="card-body p-4 p-lg-5 ll">
-							<ul>
-								<li>Our training content is copyrighted and intended only for registered professionals and authorized users within the purchasing organization.</li>
-								<li>You may not distribute, forward, republish, resell, transmit, or share any webinar content with outside agencies, third parties, or individuals who are not employed by or authorized by the organization. </li>
-								<li>We work with multiple training vendors and providers. Because purchases may involve processing, shipping, handling, transaction, and refund costs, we reserve the right to charge a return or cancellation fee when applicable.   </li>
-								<li>Accessing or purchasing our training confirms your agreement to follow these usage terms. </li>
-							</ul>
+						
+							{loading ? (
+								<p class="text-center">Loading Terms & Conditions...</p>
+							  ) : errorMessage ? (
+								<p>{errorMessage}</p>
+							  ) : terms?.terms_desc ? (
+								<div
+								  className="privacy-content"
+								  dangerouslySetInnerHTML={{
+									__html: terms.terms_desc,
+								  }}
+								/>
+							  ) : (
+							  
+								<p>Terms & Conditions content is not available.</p>
+								
+							  )}
+							  
 						</div>
-
+				
 					</div>
 
 				</div>

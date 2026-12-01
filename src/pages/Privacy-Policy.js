@@ -2,9 +2,45 @@
 import { useEffect, useState } from "react";
 import { Helmet } from "react-helmet-async";
 import axios from "axios";
-
+import { API_URL, WEBSITE } from "../config";
 
 function PrivacyPolicy() {
+	
+  const [privacy, setPrivacy] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState("");
+
+
+  // =====================================================
+  // GET PRIVACY POLICY
+  // =====================================================
+
+
+useEffect(() => {
+  axios
+    .get(`${API_URL}/privacy-policy?Website=${WEBSITE}`)
+    .then((res) => {
+		
+      console.log("PRIVACY POLICY RESPONSE:", res.data);
+
+      if (res.data?.status === true && res.data?.data) {
+        setPrivacy(res.data.data);
+      } else {
+        setPrivacy(null);
+        setErrorMessage("Privacy Policy is not available.");
+      }
+    })
+    .catch((error) => {
+      console.error("PRIVACY POLICY API ERROR:", error);
+      setErrorMessage("Unable to load Privacy Policy.");
+    })
+    .finally(() => {
+      setLoading(false);
+    });
+}, []);
+  
+  
+ 
   
   return (
     <>
@@ -32,11 +68,11 @@ function PrivacyPolicy() {
 		</section>	
 		
 		
-				<style>{`
-					.ll ul {
-						list-style: disc;
-					}
-				`}</style>
+		<style>{`
+			.ll ul {
+				list-style: disc;
+			}
+		`}</style>
 
 
 		<div id="contact" class="contact_area section-padding">
@@ -53,14 +89,24 @@ function PrivacyPolicy() {
 
 						 <div class="card border-0 shadow-lg rounded-4">
 
-							<div class="card-body p-4 p-lg-5 ll">
-								<ul>
-									<li>We value your privacy and treat your personal information with care and responsibility. We do not sell your information or share it with third parties for unrelated marketing purposes.</li>
-									<li>Any information you provide is used only to keep you informed about webinars, compliance training, and related educational programs, or to support your registration and participation in events you choose to attend. </li>
-									<li>You are always in control of your communication preferences. If you no longer wish to receive webinar updates or email notifications, you may contact us at any time, and we will remove you from our mailing list.</li>
-								</ul>
-
+							
+							<div className="card-body p-4 p-lg-5 ll">
+							  {loading ? (
+								<p class="text-center">Loading Privacy Policy...</p>
+							  ) : errorMessage ? (
+								<p>{errorMessage}</p>
+							  ) : privacy?.privacy_desc ? (
+								<div
+								  className="privacy-content"
+								  dangerouslySetInnerHTML={{
+									__html: privacy.privacy_desc,
+								  }}
+								/>
+							  ) : (
+								<p>Privacy Policy content is not available.</p>
+							  )}
 							</div>
+
 
 						</div>
 

@@ -13,31 +13,40 @@ function OndemansWebinars() {
 	  getOnDemandWebinars();
 	}, []);
 
-	const getOnDemandWebinars = async () => {
-	  try {
-		setLoading(true);
+const getOnDemandWebinars = async () => {
+  try {
+    setLoading(true);
 
-		const response = await axios.get(
-		  `${API_URL}/?Website=${WEBSITE}`
-		);
+    const response = await axios.get(
+      `${API_URL}/recorded-webinar-list?Website=${WEBSITE}`
+    );
 
-		const data = response.data || [];
+    console.log("Recorded Webinar API Response:", response.data);
 
-		const onDemandWebinars = data.filter(
-		  (item) =>
-			item.sessionLive === false &&
-			item.status === "Active"
-		);
+    const data = Array.isArray(response.data?.data)
+      ? response.data.data
+      : [];
 
-		setWebinars(onDemandWebinars);
+    const onDemandWebinars = data.filter(
+      (item) =>
+        item.type?.toLowerCase() === "recorded" &&
+        Number(item.status) === 1 &&
+        Number(item.hide_webinar) === 1
+    );
 
-	  } catch (error) {
-		console.log(error);
-	  } finally {
-		setLoading(false);
-	  }
-	  
-	};
+    console.log("Filtered Recorded Webinars:", onDemandWebinars);
+
+    setWebinars(onDemandWebinars);
+  } catch (error) {
+    console.error(
+      "Recorded Webinar API Error:",
+      error.response?.data || error.message
+    );
+    setWebinars([]);
+  } finally {
+    setLoading(false);
+  }
+};
 
   return (
     <>		
@@ -46,10 +55,10 @@ function OndemansWebinars() {
 			<div className="container">
 				<div className="col-lg-10 offset-lg-1 text-center">
 					<div className="section-top-title wow fadeInRight" data-wow-duration="1s" data-wow-delay="0.3s" data-wow-offset="0">
-						<h1>On-Demand Webinars</h1>
+						<h1>Recorded Webinars</h1>
 						<ul>
 							<li><a href="/">Home</a></li>
-							<li> / Browse Courses / On-Demand Webinars</li>
+							<li> / Browse Courses / Recorded Webinars</li>
 						</ul>
 					</div>
 				</div>
@@ -214,7 +223,54 @@ function OndemansWebinars() {
     }
 }
 
+.webinar-metatop{
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: #333;
+    font-size: 15px;
+}
 
+.webinar-infot{
+    display: inline-flex;
+    align-items: center;
+    gap: 18px;
+    margin-left: 15px;
+    flex-wrap: wrap;
+}
+
+.webinar-metatop{
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 16px;
+    color: #333;
+}
+
+.webinar-metatop i{
+    color: #f26b65;
+}
+.webinar-top{
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    margin-bottom: 15px;
+    flex-wrap: wrap;
+}
+
+
+
+.certificate-badge {
+    display: inline-block;
+    padding: 5px;
+    border: 2.5px solid #525FE1;
+    border-radius: 6px;
+    color: #143D8D !important;
+    background-color: #F2F4FF;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.4;
+}
 
 `}</style>
 
@@ -234,7 +290,7 @@ function OndemansWebinars() {
 
     webinars.map((item) => {
 
-    const [year, monthNo, day] = item.date.split("-");
+        const [year, monthNo, day] = item.date.split("-");
 
 const months = [
   "JAN", "FEB", "MAR", "APR", "MAY", "JUN",
@@ -252,6 +308,7 @@ const month = months[parseInt(monthNo, 10) - 1];
             <div className="webinar-date">
               <span className="month">{month}</span>
               <h3>{day}</h3>
+		  <strong>{year}</strong>
             </div>
 
             <div className="webinar-content">
@@ -261,36 +318,41 @@ const month = months[parseInt(monthNo, 10) - 1];
                 {" "}Recorded Webinar
               </span>
 
-              <h3>{item.topic}</h3>
+
+					
+								 <div className="webinar-infot">
+        <span className="webinar-metatop">
+            <i className="fa fa-clock-o"></i>
+						{`${String(item.time || "0").padStart(2, "0")}:${String(
+								  item.minute ?? 0
+								).padStart(2, "0")} ${String(item.ampm || "").toUpperCase()}`}{" "}
+								{item.timezone || "ET"}
+        </span>
+
+        <span className="webinar-metatop">
+            <i className="fa fa-hourglass-half"></i>
+            {item.length} mins
+        </span>
+    </div>
+
+              <h3>{item.conference_name}</h3>
 
               <div className="webinar-meta">
 
-               <span>
-  <i className="fa fa-calendar"></i>
-  {`${month} ${day}, ${year}`}
-</span>
-				
-				  <span>
-                  <i className="fa fa-clock-o"></i>
-                   {new Date(`2000-01-01 ${item.time}`).toLocaleTimeString("en-US", {
-										hour: "2-digit",
-										minute: "2-digit",
-										hour12: true,
-									  })} ET
-                </span>
-
                 <span>
                   <i className="fa fa-building"></i>
-                  {item.industry}
+                  {item.category_name}
                 </span>
 				
-				 <span><i class="fa fa-user"></i>{item.speaker}</span>
-
-                <span>
-                  <i className="fa fa-hourglass-half"></i>
-                  {item.duration} mins
-                </span>
-
+				 <span><i class="fa fa-user"></i>{item.speaker_name}</span>
+  
+					{Array.isArray(item.ceu_provider_names) &&
+					  item.ceu_provider_names.length > 0 && (
+						<span className="certificate-badge ms-3">
+						  {item.ceu_provider_names.join(", ")} Approved
+						</span>
+				  )}
+                
               </div>
 
             </div>
@@ -298,7 +360,7 @@ const month = months[parseInt(monthNo, 10) - 1];
             <div className="webinar-action">
 
               <Link
-                to={`/WebinarDetails/${item.webinar_url}`}
+                to={`/WebinarDetails/${item.conference_url}`}
                 className="details-btn"
               >
                 View Details

@@ -86,7 +86,7 @@ const applyCoupon = async () => {
   try {
 	  
     const res = await axios.get(
-      `${API_URL}/coupon?website=${WEBSITE}`
+      `${API_URL}/active-coupon?website=${WEBSITE}`
     );
 
     const coupons = res.data;
@@ -120,7 +120,7 @@ const applyCoupon = async () => {
 
     setDiscount(discountAmount);
     setFinalTotal(payable);
-
+		
     setCouponMessage(
       `Coupon Applied Successfully (${coupon.amount}${
         coupon.type === "per" ? "%" : "$"
@@ -138,6 +138,7 @@ const [billing, setBilling] = useState({
   name: "",
   contact: "",
   email: "",
+  job_title: "",
   address1: "",
   address2: "",
   country: "",
@@ -159,8 +160,8 @@ useEffect(() => {
     0
   );
 
-  setGrandTotal(total);
-setFinalTotal(total);
+	setGrandTotal(total);
+	setFinalTotal(total);
 
 
   // Auto-fill logged in user details
@@ -177,269 +178,267 @@ setFinalTotal(total);
 
 }, []);
 
+
 const savePendingOrder = async () => {
-
+	
     try {
-
-        // =========================
-        // Build Multiple Webinar Array
-        // =========================
-
+		
+        // Group cart items by webinar
         const webinarMap = {};
 
         cartItems.forEach((item) => {
+            const webinarId = item.webinarId || item.conference_id;
 
-            if (!webinarMap[item.webinarId]) {
-
-                webinarMap[item.webinarId] = {
-
-                    webinarId: item.webinarId,
-                    topic: item.title,
-                    webinardate: item.date,
-                    speaker: item.speaker,
-                    webinar_url: item.webinar_url,
-
+            if (!webinarId) {
+                throw new Error(
+                    `Webinar ID missing for: ${item.title || "Cart item"}`
+                );
+            }
+			
+            if (!webinarMap[webinarId]) {
+				
+                webinarMap[webinarId] = {
+                    webinarId,
+                    topic: item.title || item.conference_name || "",
+                    webinardate: item.date || "",
+                    speaker: item.speaker || "",
+                    webinar_url: item.webinar_url || "",
                     trainingOptions: []
-
                 };
-
             }
 
-            webinarMap[item.webinarId].trainingOptions.push({
-
-                optionName: item.optionName,
-                price: Number(item.price),
-                quantity: Number(item.quantity),
-                totalPrice: Number(item.totalPrice)
-
+            webinarMap[webinarId].trainingOptions.push({
+                optionName: item.optionName || "",
+                price: Number(item.price || 0),
+                quantity: Number(item.quantity || 1),
+                totalPrice: Number(
+                    item.totalPrice ??
+                    Number(item.price || 0) * Number(item.quantity || 1)
+                )
             });
-
         });
 
         const webinars = Object.values(webinarMap);
 
-        // =========================
-        // Final JSON Request
-        // =========================
-const payableAmount = Number(finalTotal).toFixed(2);
-const discountAmount = Number(discount).toFixed(2);
+        // IMPORTANT:
+        // grandTotal = original subtotal
+        // discount = coupon discount
+        // finalTotal = subtotal - discount
+        const subtotalAmount = Number(grandTotal.toFixed(2));
+        const discountAmount = Number(discount.toFixed(2));
+        const payableAmount = Number(
+		
+            Math.max(0, subtotalAmount - discountAmount).toFixed(2)
+        );
+		
+        // Send field names expected by Laravel
         const requestBody = {
+            conference_id: webinars[0]?.webinarId || null,
 
-            customeremail: billing.email,
-            billingemail: billing.email,
-            customername: billing.name,
-            country: billing.country,
-            state: billing.state,
-            zipcode: billing.zipcode,
+            subtotal: subtotalAmount,
+            discount: discountAmount,
+            grand_total: payableAmount,
 
+            coupon_code: discountAmount > 0
+                ? couponCode.trim()
+                : null,
+
+            customername: billing.name.trim(),
+            customerphone: billing.contact.trim(),
+            customeremail: billing.email.trim(),
+            billingemail: billing.email.trim(),
+			job_title: billing.job_title.trim(),
+            address1: billing.address1 || "",
+            address2: billing.address2 || "",
+            country: billing.country || "",
+            state: billing.state || "",
+            city: billing.city || "",
+            zipcode: billing.zipcode || "",
+			
             paymentstatus: "Pending",
-            orderamount: payableAmount,
-			   discount: discountAmount,
             invoice_number: "null",
             order_datetimezone: new Date().toUTCString(),
             Website: WEBSITE,
 
+            // Laravel controller reads this array
             webinars
-
         };
 
-        console.log("====================================");
-        console.log("ORDER REQUEST JSON");
-        console.log("====================================");
-        console.log(JSON.stringify(requestBody, null, 2));
+        console.log("SAVE CART ORDER REQUEST:", requestBody);
 
         const response = await axios.post(
-
-            `${API_URL}/order?website=${WEBSITE}`,
-
+            `${API_URL}/save-cart-order?website=${WEBSITE}`,
             requestBody,
-
             {
                 headers: {
                     "Content-Type": "application/json"
                 }
             }
-
         );
 
-        console.log("====================================");
-        console.log("ORDER RESPONSE");
-        console.log("====================================");
-        console.log(response.data);
+        console.log("SAVE CART ORDER RESPONSE:", response.data);
+
+        if (
+            response.data?.status !== true ||
+            !response.data?.order_id
+        ) {
+            throw new Error(
+                response.data?.message || "Order could not be saved."
+            );
+        }
 
         return response.data;
 
     } catch (error) {
-
-        console.log("====================================");
-        console.log("ORDER API FAILED");
-        console.log("====================================");
-
-        if (error.response) {
-
-            console.log("STATUS :", error.response.status);
-            console.log("DATA :", error.response.data);
-            console.log("HEADERS :", error.response.headers);
-
-        } else {
-
-            console.log(error);
-
-        }
+        console.error(
+            "SAVE CART ORDER ERROR:",
+            error.response?.data || error.message || error
+        );
 
         return null;
-
     }
-
 };
+
+
 
 const proceedToPay = async () => {
+    // Validate billing details
 	
-	const isGuest =
-  sessionStorage.getItem("GUEST_CHECKOUT") === "true";
+    if (
+        !billing.name.trim() ||
+        !billing.contact.trim() ||
+        !billing.email.trim() ||
+		!billing.job_title.trim() ||
+        !billing.country.trim() ||
+        !billing.state.trim() ||
+        !billing.city.trim() ||
+        !billing.zipcode.trim()
+    ) {
+        setMessage("Please fill all billing details.");
+        setMessageType("error");
+        return;
+    }
 
-		if (
-			billing.name.trim() === "" ||
-			billing.contact.trim() === "" ||
-			billing.email.trim() === "" ||
-			billing.country.trim() === "" ||
-			billing.state.trim() === "" ||
-			billing.city.trim() === "" ||
-			billing.zipcode.trim() === ""
-		) {
-			setMessage("Please fill all billing details.");
-			return;
-		}
+    // Validate email
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-			// Save Billing
-			sessionStorage.setItem(
-				"billingDetails",
-				JSON.stringify(billing)
-			);
+    if (!emailRegex.test(billing.email.trim())) {
+		
+        setMessage("Please enter a valid email address.");
+        setMessageType("error");
+        return;
+		
+    }
 
-			sessionStorage.setItem(
-				"cart",
-				JSON.stringify(cartItems)
-			);
+    try {
+		
+        setMessage("");
+        setMessageType("");
 
-			sessionStorage.setItem("subtotal", grandTotal);
-			sessionStorage.setItem("discount", discount);
-			sessionStorage.setItem("grandTotal", finalTotal);
-			sessionStorage.setItem("couponCode", discount > 0 ? couponCode : "");
+        // Save billing details
+        sessionStorage.setItem(
+            "billingDetails",
+            JSON.stringify(billing)
+        );
 
-			sessionStorage.setItem(
-				"order_datetimezone",
-				new Date().toUTCString()
-			);
+        // Save cart
+        sessionStorage.setItem(
+            "cart",
+            JSON.stringify(cartItems)
+        );
+		
+        // Save order totals
+        sessionStorage.setItem("subtotal", String(grandTotal));
+        sessionStorage.setItem("discount", String(discount));
+        sessionStorage.setItem("grandTotal", String(finalTotal));
+        sessionStorage.setItem(
+            "couponCode",
+            discount > 0 ? couponCode.trim() : ""
+        );
 
-			sessionStorage.setItem(
-				"invoice_number",
-				"null"
-			);
+        sessionStorage.setItem(
+            "order_datetimezone",
+            new Date().toUTCString()
+        );
 
-			// Save Pending Order
-  
-	
-	
-	
-			if (isGuest) 
-			{
+        sessionStorage.setItem("invoice_number", "null");
 
-					const password =
-						billing.name.replace(/\s/g, "") +
-						Math.floor(1000 + Math.random() * 9000);
+        // Save pending order directly.
+        // No customer registration and no password generation.
+        const response = await savePendingOrder();
 
-					const formData = new FormData();
+        if (!response) {
+			
+            setMessage("Unable to save order. Please try again.");
+            setMessageType("error");
+            return;
+        }
 
-					formData.append("Name", billing.name);
-					formData.append("Email", billing.email);
-					formData.append("Password", password);
-					formData.append("Contact", billing.contact);
-					formData.append("Role", "");
-					formData.append("UserType", "Attendee");
-					formData.append("Website", WEBSITE);
+        const insertId = response.order_id;
 
-				try {
-					
-							setMessage("");
-							setMessageType("");
+        if (!insertId) {
+			
+            setMessage("Order ID not received from API.");
+            setMessageType("error");
+            return;
+			
+        }
 
-							const registerResponse = await axios.post(
-								`${API_URL}/register`,
-								formData,
-								{
-									headers: {
-										"Content-Type": "multipart/form-data"
-									}
-								}
-							);
+        // Save order ID
+        sessionStorage.setItem("orderId", String(insertId));
+        sessionStorage.setItem("cartOrderId", String(insertId));
+        sessionStorage.setItem("invoice_number", "PT" + insertId);
+		
+        // Prepare order review data
+        const savedOrder = {
+            order_id: insertId,
+            id: insertId,
+            subtotal: Number(grandTotal),
+            discount: Number(discount),
+            grand_total: Number(finalTotal),
+            billing_details: {
+                name: billing.name,
+                email: billing.email,
+				job_title: billing.job_title,
+                phone: billing.contact,
+                address1: billing.address1,
+                address2: billing.address2,
+                country: billing.country,
+                state: billing.state,
+                city: billing.city,
+                zipcode: billing.zipcode
+            },
+			
+            cart_items: cartItems
+        };
 
-							if (registerResponse.data.success) {
+        sessionStorage.setItem(
+            "savedCartOrder",
+            JSON.stringify(savedOrder)
+        );
 
-								setMessage("");
-								setMessageType("");
+        // Navigate to order review
+        navigate("/OrderReview");
 
-								sessionStorage.setItem(
-									"USERINFO",
-									JSON.stringify(registerResponse.data.message)
-								);
+    } catch (error) {
+        console.error("Proceed to pay error:", error);
 
-							}
-
-					} catch (error) 
-					{
-
-						if (error.response?.status === 203) {
-
-							setMessage(
-								error.response.data.message ||
-								"User already registered."
-							);
-
-							setMessageType("error");
-
-							return;
-						}
-
-						setMessage("Registration failed.");
-						setMessageType("error");
-
-						console.log(error);
-					}
-
-			}
-	
-	//const insertId = response.data.insert_id;
-	
-	const response = await savePendingOrder();
-
-if (!response) {
-    alert("Unable to save order.");
-    return;
-}
-
-console.log("FULL RESPONSE");
-console.log(response);
-
-// according to your API response
-const insertId = response[0][0].message.id;
-
-console.log("Insert ID :", insertId);
-
-sessionStorage.setItem("orderId", insertId);
-
-
-    // Go to Order Review
-    navigate("/OrderReview");
+        setMessage(
+            error.response?.data?.message ||
+            "Unable to proceed. Please try again."
+        );
+        setMessageType("error");
+    }
 };
+
 
   return (
     <>
 	
-		<section className="section-top">
-			<div className="container">
-				<div className="col-lg-10 offset-lg-1 text-center">
-					<div className="section-top-title wow fadeInRight" data-wow-duration="1s" data-wow-delay="0.3s" data-wow-offset="0">
+		<section class="section-top">
+			<div class="container">
+				<div class="col-lg-10 offset-lg-1 text-center">
+					<div class="section-top-title wow fadeInRight" data-wow-duration="1s" data-wow-delay="0.3s" data-wow-offset="0">
 						<h1>Your Shopping Cart</h1>
 						
 					</div>
@@ -548,32 +547,9 @@ sessionStorage.setItem("orderId", insertId);
 
 
 .coupon-area{
-    display:flex;
-    flex-wrap:wrap;
-    gap:10px;
-    margin-top:25px;
-}
-
-.coupon-input{
-    flex:1;
-    min-width:220px;
-}
-
-.apply-btn{
-    white-space:nowrap;
-}
-
-@media(max-width:576px){
-
-    .coupon-area{
-        flex-direction:column;
-    }
-
-    .coupon-input,
-    .apply-btn{
-        width:100%;
-    }
-
+    display: flex;
+    gap: 10px;
+    margin-top: 25px;
 }
 
 .coupon-input{
@@ -976,54 +952,15 @@ sessionStorage.setItem("orderId", insertId);
         font-size: 15px;
     }
 }
-
-
-
-@media (max-width:991px){
-
-    .billing-box{
-        margin-top:30px;
-    }
-
-    .grand-total{
-        text-align:left;
-    }
-
-}
-
-@media (max-width:767px){
-
-    .cart-table thead{
-        display:none;
-    }
-
-    .cart-table,
-    .cart-table tbody,
-    .cart-table tr,
-    .cart-table td{
-        display:block;
-        width:100%;
-    }
-
-    .cart-table tr{
-        border:1px solid #eee;
-        border-radius:10px;
-        padding:15px;
-        margin-bottom:15px;
-    }
-
-}
-
-
 `}</style>
 		
 		
 		<section class="our_event section-padding">
 			<div class="container">
-				<div class="row g-4">
+				<div class="row">
 
 
-    <div class="col-12 col-lg-8">
+    <div class="col-lg-8">
 
         <div class="cart-wrapper">
 
@@ -1034,9 +971,7 @@ sessionStorage.setItem("orderId", insertId);
                 Cart updated..
             </div>
 
-            <div className="table-responsive">
-
-			<table className="table cart-table align-middle">
+            <table class="cart-table">
 
                 <thead>
                     <tr>
@@ -1058,50 +993,27 @@ sessionStorage.setItem("orderId", insertId);
 
 					<tr key={index}>
 
-					  <td>
+						<td>
 
-						<div className="cart-product-title">
-						  {item.title}
-						</div>
+							<div className="cart-product-title"> {item.title} </div>
 
-						<div className="cart-product-sub">
-						  {item.optionName} - ${item.price}
-						</div>
+							<div className="cart-product-sub"> {item.optionName} - ${item.price} </div>
 
-					  </td>
-
-					  <td>
-						 <input
-    className="form-control"
-							type="number"
-							min="1"
-							value={item.quantity}
-							className="qty-box"
-							onChange={(e) =>
-							  updateQuantity(
-								index,
-								parseInt(e.target.value) || 1
-							  )
-							}
-						  />
 						</td>
 
-					<td className="cart-price">
-					  ${item.price}
-					</td>
+						<td>
+						    <input type="number" min="1" value={item.quantity} className="qty-box" onChange={(e) => updateQuantity( index, parseInt(e.target.value) || 1 )}  />
+						</td>
+ 
+						<td className="cart-price">  ${item.price} </td>
 
-					<td className="cart-price">
-					  ${item.totalPrice}
-					</td>
+						<td className="cart-price">  ${item.totalPrice}	</td>
 
-					  <td>
-						<span
-						  className="remove-btn"
-						  onClick={() => removeItem(index)}
-						>
-						  ×
-						</span>
-					  </td>
+						<td>
+							<span className="remove-btn" onClick={() => removeItem(index)} >
+							  ×
+							</span>
+						</td>
 
 					</tr>
 
@@ -1120,25 +1032,12 @@ sessionStorage.setItem("orderId", insertId);
 				</tbody>
             </table>
 
-           </div>
+           
             <div className="coupon-area">
 
-				<input
-    className="form-control"
-					type="text"
-					className="coupon-input"
-					placeholder="Coupon Code"
-					value={couponCode}
-					onChange={(e) => setCouponCode(e.target.value)}
-				/>
+				<input type="text" className="coupon-input" placeholder="Coupon Code" value={couponCode} onChange={(e) => setCouponCode(e.target.value)} />
 
-				<button
-					className="apply-btn"
-					onClick={applyCoupon}
-					type="button"
-				>
-					Apply
-				</button>
+				<button className="apply-btn" onClick={applyCoupon} type="button" > Apply </button>
 
 			</div>
 
@@ -1204,7 +1103,7 @@ sessionStorage.setItem("orderId", insertId);
                 <ul>
                     <li><strong>Live Session:</strong> Access details will be emailed 12 hours before the scheduled session.</li>
 
-                    <li><strong>On-Demand & Transcript:</strong> Access details will be provided 24 hours after the live session.</li>
+                    <li><strong>Recording, Transcript(PDF) and Digital Download:</strong> Access details will be provided 24 hours after the live session.</li>
 
                     <li><strong>Dashboard Access:</strong> You can log in to your dashboard anytime to view training materials.</li>
                 </ul>
@@ -1215,40 +1114,11 @@ sessionStorage.setItem("orderId", insertId);
 
     </div>
 
-    <div class="col-12 col-lg-4">
+    <div class="col-lg-4">
 
         <div class="billing-box">
 
             <h3>BILLING DETAILS</h3>
-
-           <input
-    className="form-control"
-				type="text"
-				placeholder="Your Name"
-				value={billing.name}
-				onChange={(e)=>
-					setBilling({...billing,name:e.target.value})
-				}
-			/>
-           <input
-    className="form-control"
-				type="text"
-				placeholder="Your Contact Number"
-				value={billing.contact}
-				onChange={(e)=>
-					setBilling({...billing,contact:e.target.value})
-				}
-			/>
-			
-            <input
-    className="form-control"
-				type="email"
-				placeholder="Shipping Email"
-				value={billing.email}
-				onChange={(e)=>
-					setBilling({...billing,email:e.target.value})
-				}
-			/>
 			
 			{message && (
 				<div
@@ -1261,61 +1131,47 @@ sessionStorage.setItem("orderId", insertId);
 						fontWeight: "500",
 						marginTop: "-10px",
 						marginBottom: "15px"
-					}}
+					}} className="text-center"
 				>
 					{message}
 				</div>
 			)}
-          <input
-    className="form-control"
-				type="text"
-				placeholder="Address 1"
-				value={billing.address1}
-				onChange={(e)=>
-					setBilling({...billing,address1:e.target.value})
-				}
-			/>
+
+            <input type="text" placeholder="Your Name" value={billing.name} onChange={(e)=> setBilling({...billing,name:e.target.value}) } />
 			
-			<input
-    className="form-control"
-				type="text"
-				placeholder="Address 2"
-				value={billing.address2}
-				onChange={(e)=>
-					setBilling({...billing,address2:e.target.value})
-				}
-			/>
+            <input type="number" placeholder="Your Contact Number" value={billing.contact} onChange={(e)=> setBilling({...billing,contact:e.target.value}) } />
 			
+            <input type="email" placeholder="Shipping Email" value={billing.email} onChange={(e)=> setBilling({...billing,email:e.target.value}) } />			
 			
-            
+			<input type="text" placeholder="Job Title" value={billing.job_title || ""} onChange={(e) => setBilling({ ...billing, job_title: e.target.value }) }	/>
+ 			
+            <input type="text" placeholder="Address 1" value={billing.address1} onChange={(e)=> setBilling({...billing,address1:e.target.value}) } />
+			
+			<input type="text" placeholder="Address 2(Optional)" value={billing.address2} onChange={(e)=> setBilling({...billing,address2:e.target.value}) } />            
 
-            <select
-    className="form-select"
-					  value={billing.country}
-					  onChange={(e) => {
+            <select value={billing.country}
+				  onChange={(e) => {
 
-						setBilling({
-						  ...billing,
-						  country: e.target.value,
-						  state: "",
-						});
+					setBilling({
+					  ...billing,
+					  country: e.target.value,
+					  state: "",
+					});
 
-						setCountry(e.target.value);
-						setState("");
-					  }}
-					>
-				  <option value="">Select Country</option>
+					setCountry(e.target.value);
+					setState("");
+				  }}
+				>
+			  <option value="">Select Country</option>
 
-				  {Country.getAllCountries().map((item) => (
-					<option key={item.isoCode} value={item.isoCode}>
-					  {item.name}
-					</option>
-				  ))}
+			  {Country.getAllCountries().map((item) => (
+				<option key={item.isoCode} value={item.isoCode}>
+				  {item.name}
+				</option>
+			  ))}
 			</select>
 
-				<select
-    className="form-select"
-				  value={billing.state}
+			<select  value={billing.state}
 				  onChange={(e) => {
 
 					setBilling({
@@ -1335,8 +1191,7 @@ sessionStorage.setItem("orderId", insertId);
 				  ))}
 			</select>
 
-           <input
-    className="form-control"
+            <input
 				type="text"
 				placeholder="Your City"
 				value={billing.city}
@@ -1350,7 +1205,6 @@ sessionStorage.setItem("orderId", insertId);
            
 		   
 		   <input
-    className="form-control"
 				type="text"
 				placeholder="Your Zipcode"
 				value={billing.zipcode}
@@ -1363,7 +1217,7 @@ sessionStorage.setItem("orderId", insertId);
 			/>
 
           <button
-    className="btn btn-primary w-100 pay-btn"
+				className="pay-btn"
 				onClick={proceedToPay}
 			>
 				Proceed To Pay

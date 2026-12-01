@@ -21,56 +21,65 @@ function Contact() {
     });
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
 
-    try {
-      setLoading(true);
+const handleSubmit = async (e) => {
+  e.preventDefault();
 
-      const payload = {
-        Name: formData.name,
-        Email: formData.email,
-        subject: formData.subject,
-        Message: formData.message,
-        Website: WEBSITE,
-      };
+  try {
+	  
+    setLoading(true);
 
-      console.log("Payload =>", payload);
+  const payload = {
+		  name: formData.name,
+		  email: formData.email,
+		  subject: formData.subject,
+		  message: formData.message,
+		};
 
-      const response = await axios.post(
-        `${API_URL}/contactus?website=${WEBSITE}`,
-        payload
-      );
+    console.log("Contact Payload:", payload);
 
-      console.log("Response =>", response.data);
+    const response = await axios.post(
+      `${API_URL}/contact-inquiry?website=${WEBSITE}`,
+      payload
+    );
 
-      setSuccessMsg("Contact Request Submitted Successfully");
+    console.log("Contact Response:", response.data);
 
-      setTimeout(() => {
-        setSuccessMsg("");
-      }, 3000);
+    if (response.data?.success === true || response.data?.status === true)
+		{
+			  setSuccessMsg(
+				response.data.message ||
+				"Contact Request Submitted Successfully"
+			  );
 
-      setFormData({
-        name: "",
-        email: "",
-        subject: "",
-        message: "",
-      });
+			  setFormData({
+				name: "",
+				email: "",
+				contact_number: "",
+				company: "",
+				subject: "",
+				message: "",
+			  });
 
-    } catch (error) {
-      console.log("Full Error =>", error);
-      console.log("Response =>", error.response);
-      console.log("Response Data =>", error.response?.data);
-
-      alert(
-        error.response?.data?.Message ||
-        error.response?.data?.message ||
-        "Unable to submit"
-      );
-    } finally {
-      setLoading(false);
+      setTimeout(() => setSuccessMsg(""), 5000);
+    } else {
+      alert(response.data?.message || "Unable to submit.");
     }
-  };
+  } catch (error) {
+    console.error(
+      "Contact Error:",
+      error.response?.data || error.message
+    );
+
+    alert(
+      error.response?.data?.message ||
+      "Unable to submit. Please check the required fields."
+    );
+  } finally {
+    setLoading(false);
+  }
+};
+
 
   return (
     <>
@@ -113,7 +122,7 @@ function Contact() {
             >
               <div className="single_address sa_one">
                 <i className="ti-mobile"></i>
-                <h4>Telephone</h4>
+                <h4>Support Team</h4>
                 <p>
 				  <a
 					href="tel:+18444453653"
@@ -165,56 +174,32 @@ function Contact() {
                         {successMsg}
                       </div>
                     )}
-
+					
                     <form className="form" onSubmit={handleSubmit}>
                       <div className="row">
-
+					
                         <div className="form-group col-md-6 mb-4">
                           <label className="form-label fw-semibold">
                             Name <span className="text-danger">*</span>
                           </label>
 
-                          <input
-                            type="text"
-                            name="name"
-                            className="form-control"
-                            placeholder="Your Name"
-                            value={formData.name}
-                            onChange={handleChange}
-                            required
-                          />
+                          <input type="text" name="name" className="form-control" placeholder="Your Name" value={formData.name} onChange={handleChange} required />
                         </div>
-
+						
                         <div className="form-group col-md-6 mb-4">
                           <label className="form-label fw-semibold">
                             Your Email <span className="text-danger">*</span>
                           </label>
 
-                          <input
-                            type="email"
-                            name="email"
-                            className="form-control"
-                            placeholder="Your Email"
-                            value={formData.email}
-                            onChange={handleChange}
-                            required
-                          />
+                          <input type="email" name="email" className="form-control" placeholder="Your Email" value={formData.email} onChange={handleChange} required />
                         </div>
-
+						
                         <div className="form-group col-md-12 mb-4">
                           <label className="form-label fw-semibold">
                             Your Subject <span className="text-danger">*</span>
                           </label>
 
-                          <input
-                            type="text"
-                            name="subject"
-                            className="form-control"
-                            placeholder="Your Subject"
-                            value={formData.subject}
-                            onChange={handleChange}
-                            required
-                          />
+                          <input type="text" name="subject" className="form-control" placeholder="Your Subject" value={formData.subject} onChange={handleChange} required />
                         </div>
 
                         <div className="form-group col-md-12 mb-4">
@@ -222,15 +207,7 @@ function Contact() {
                             Your Message <span className="text-danger">*</span>
                           </label>
 
-                          <textarea
-                            rows="6"
-                            name="message"
-                            className="form-control"
-                            placeholder="Message"
-                            value={formData.message}
-                            onChange={handleChange}
-                            required
-                          ></textarea>
+                          <textarea rows="6" name="message" className="form-control" placeholder="Message" value={formData.message} onChange={handleChange} required ></textarea>
                         </div>
 
                         <div className="col-md-12 text-center">

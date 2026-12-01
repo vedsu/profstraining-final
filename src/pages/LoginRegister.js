@@ -1,15 +1,27 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import axios from "axios";
 import { Link, useNavigate } from "react-router-dom";
 import { API_URL, WEBSITE } from "../config";
 function LoginRegister() {
 	
 	const navigate = useNavigate();
-	const [loading, setLoading] = useState(false);
+
+  // Use the same session login state as WebinarDetails.
+  useEffect(() => {
+    const userInfo = sessionStorage.getItem("USERINFO");
+    if (userInfo) {
+      navigate("/dashboard", { replace: true });
+    }
+  }, [navigate]);
+
+  const [loading, setLoading] = useState(false);
   const [activeTab, setActiveTab] = useState("login");
 
   const [showPassword, setShowPassword] = useState(false);
   const [showLoginPassword, setShowLoginPassword] = useState(false);
+  
+  const [message, setMessage] = useState("");
+  const [messageType, setMessageType] = useState("danger");
 
   const [loginData, setLoginData] = useState({
     Email: "",
@@ -27,67 +39,82 @@ function LoginRegister() {
   });
   
   
-  const handleLogin = async () => {
-	  
-  try {
-	  
-    if (!loginData.Email || !loginData.Password) {
-      alert("Please enter email and password");
-      return;
-    }
+ 
+const handleLogin = async (e) => {
+  if (e?.preventDefault) e.preventDefault();
 
+  setMessage("");
+
+  if (!loginData.Email || !loginData.Password) {
+    setMessageType("danger");
+    setMessage("Please enter email and password.");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    return;
+  }
+
+  try {
     setLoading(true);
 
-    const payload = {
+    const response = await axios.post(`${API_URL}/customer-login`, {
       Email: loginData.Email,
       Password: loginData.Password,
       UserType: loginData.UserType || "Attendee",
       Website: WEBSITE,
-    };
-
-    const response = await axios.post(
-      `${API_URL}/login`,
-      payload
-    );
+    });
 
     if (response.data.success) {
+      const user = response.data.user || response.data.message;
+      const token = response.data.token || response.data.api_token;
 
-      sessionStorage.setItem(
-        "USERINFO",
-        JSON.stringify(response.data.message)
-      );
+      sessionStorage.setItem("USERINFO", JSON.stringify(user));
 
+      if (token) {
+        sessionStorage.setItem("AUTH_TOKEN", token);
+      }
 
-		console.log("API Response:", response.data);
-		console.log("Message:", response.data.message);
-
-      navigate("/dashboard");
-
+      window.dispatchEvent(new Event("authChanged"));
+      navigate("/dashboard", { replace: true });
     } else {
-      alert("Invalid Credentials");
+      setMessageType("danger");
+      setMessage(response.data.message || "Invalid credentials.");
+      window.scrollTo({ top: 0, behavior: "smooth" });
     }
-
   } catch (error) {
-    console.log(error);
-    alert("Login Failed");
+    console.error("Login error:", error);
+
+    setMessageType("danger");
+    setMessage(
+      error.response?.data?.message ||
+      "Login failed. Please check your details and try again."
+    );
+    window.scrollTo({ top: 0, behavior: "smooth" });
   } finally {
     setLoading(false);
   }
 };
 
-const handleRegister = async () => {
-  try {
-    if (
-      !registerData.Name ||
-      !registerData.Email ||
-      !registerData.Password ||
-      !registerData.Contact ||
-      !registerData.UserType
-    ) {
-      alert("Please fill all required fields and select a user type");
-      return;
-    }
 
+
+
+const handleRegister = async (e) => {
+  if (e?.preventDefault) e.preventDefault();
+
+  setMessage("");
+
+  if (
+    !registerData.Name ||
+    !registerData.Email ||
+    !registerData.Password ||
+    !registerData.Contact ||
+    !registerData.UserType
+  ) {
+    setMessageType("danger");
+    setMessage("Please fill all required fields and select a user type.");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    return;
+  }
+
+  try {
     setLoading(true);
 
     const formData = new FormData();
@@ -100,35 +127,72 @@ const handleRegister = async () => {
     formData.append("Website", WEBSITE);
 
     const response = await axios.post(
-      `${API_URL}/register`,
+      `${API_URL}/customer-register`,
       formData,
       { headers: { "Content-Type": "multipart/form-data" } }
     );
 
     if (response.data.success) {
-      alert("Registration Successful! Please login.");
-      setActiveTab("login");
-      setRegisterData({
-        Name: "",
-        Email: "",
-        Password: "",
-        Contact: "",
-        Role: "",
-        UserType: "",
-      });
+      const user = response.data.user;
+      const token = response.data.token || response.data.api_token;
+
+      if (user) {
+        sessionStorage.setItem("USERINFO", JSON.stringify(user));
+      }
+
+      if (token) {
+        sessionStorage.setItem("AUTH_TOKEN", token);
+      }
+
+      if (user || token) {
+        window.dispatchEvent(new Event("authChanged"));
+        navigate("/dashboard", { replace: true });
+      } else {
+        setMessageType("success");
+        setMessage(
+          response.data.message || "Registration successful! Please login."
+        );
+
+        setActiveTab("login");
+        setLoginData({
+          Email: registerData.Email,
+          Password: "",
+          UserType: registerData.UserType || "Attendee",
+        });
+
+        setRegisterData({
+          Name: "",
+          Email: "",
+          Password: "",
+          Contact: "",
+          Role: "",
+          UserType: "",
+        });
+
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
     } else {
-      alert(response.data.message || "Registration Failed");
+      setMessageType("danger");
+      setMessage(response.data.message || "Registration failed.");
+      window.scrollTo({ top: 0, behavior: "smooth" });
     }
   } catch (error) {
-    if (error.response && error.response.status === 203) {
-      alert(error.response.data.message || "User already registered");
-    } else {
-      alert("Registration Failed");
-    }
+    console.error("Registration error:", error);
+
+    setMessageType("danger");
+    setMessage(
+      error.response?.data?.message ||
+      (error.response?.status === 203
+        ? "This user may already be registered."
+        : "Registration failed. Please try again.")
+    );
+
+    window.scrollTo({ top: 0, behavior: "smooth" });
   } finally {
     setLoading(false);
   }
 };
+
 
   return (
     <div className="container py-5">
@@ -146,7 +210,7 @@ const handleRegister = async () => {
             className={`btn w-50 ${
               activeTab === "login" ? "btn_one" : "btn-light"
             }`}
-            onClick={() => setActiveTab("login")}
+            onClick={() => { setActiveTab("login");  setMessage(""); }}
           >
             Login
           </button>
@@ -155,7 +219,7 @@ const handleRegister = async () => {
             className={`btn w-50 ${
               activeTab === "register" ? "btn_one" : "btn-light"
             }`}
-            onClick={() => setActiveTab("register")}
+           onClick={() => { setActiveTab("register"); setMessage(""); }}
           >
             Register
           </button>
@@ -165,6 +229,24 @@ const handleRegister = async () => {
         {activeTab === "login" ? (
           <>
             <h3 className="text-center mb-4">LOGIN HERE</h3>
+			
+			
+			{message && (
+			  <div
+				className={`alert alert-${messageType} alert-dismissible fade show mb-4`}
+				role="alert"
+			  >
+				{message}
+
+				<button
+				  type="button"
+				  className="btn-close"
+				  aria-label="Close"
+				  onClick={() => setMessage("")}
+				/>
+			  </div>
+			)}
+
 
             <input
               className="form-control mb-3"
@@ -265,6 +347,24 @@ const handleRegister = async () => {
             <h3 className="text-center mb-4">
               REGISTER HERE
             </h3>
+			
+			
+			{message && (
+			  <div
+				className={`alert alert-${messageType} alert-dismissible fade show mb-4`}
+				role="alert"
+			  >
+				{message}
+
+				<button
+				  type="button"
+				  className="btn-close"
+				  aria-label="Close"
+				  onClick={() => setMessage("")}
+				/>
+			  </div>
+			)}
+
 
             <input
               className="form-control mb-3"

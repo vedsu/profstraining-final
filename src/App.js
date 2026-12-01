@@ -1,6 +1,4 @@
-import { Routes, Route, useLocation } from "react-router-dom";
-import { useState, useEffect } from "react";
-import Preloader from "./components/Preloader";
+import { Routes, Route } from "react-router-dom";
 
 import AuthGuard from "./components/AuthGuard";
 import Navbar from "./components/Navbar";
@@ -26,10 +24,13 @@ import LoginRegister from "./pages/LoginRegister";
 import WebinarDetails from "./pages/WebinarDetails";
 import Cart from "./pages/Cart";
 import OrderReview from "./pages/OrderReview";
+import PendingOrderReview from "./pages/PendingOrderReview";
 import SpeakerDetailsPage from "./pages/SpeakerDetailsPage";
 import Testimonials from "./pages/Testimonials";
 import OrderForm from "./pages/OrderForm";
+
 import StripeCheckout from "./pages/StripeCheckout";
+import StripeCheckoutPending from "./pages/StripeCheckoutPending";
 import PaymentSuccess from "./pages/PaymentSuccess";
 import ForgotPassword from "./pages/ForgotPassword";
 import Dashboard from "./pages/Dashboard";
@@ -263,6 +264,20 @@ function PrivacyPolicyPage() {
 			  );
 			}
 			
+			
+				
+		function PendingOrderReviewPage() {
+		  return (
+		      <>
+				<Navbar />
+				<PendingOrderReview />
+				<Footer />
+			</>
+			  );
+			}
+			
+			
+			
 			function SpeakerDetails() {
 		  return (
 			<>
@@ -288,11 +303,12 @@ function PrivacyPolicyPage() {
 			
 			function PaymentSuccessPage(){
 				 return (
-			<AuthGuard>
-				<Navbar />
-				<PaymentSuccess />
-				<Footer />
-			</AuthGuard>
+					<AuthGuard>
+						<Navbar />
+						<PaymentSuccess />
+						<Footer />
+					</AuthGuard>
+			
 			  );
 
 			}
@@ -300,11 +316,22 @@ function PrivacyPolicyPage() {
 			function StripeCheckoutPage()
 			{
 				  return (
-				<AuthGuard>
-				<Navbar />
-				<StripeCheckout />
-				<Footer />
-				</AuthGuard>
+					<AuthGuard>
+					<Navbar />
+					<StripeCheckout />
+					<Footer />
+					</AuthGuard>
+			  );
+			}
+			
+			function StripeCheckoutPendingPage()
+			{
+				  return (
+					<>
+					<Navbar />
+			        <StripeCheckoutPending/>			
+			        <Footer />
+					</>
 			  );
 			}
 			
@@ -333,21 +360,18 @@ function PrivacyPolicyPage() {
 				
 				
 			}
-			
 			function DashboardPage()
 			{
 
 				  return (
-							<AuthGuard>
-								<Navbar />
-								<Dashboard  />
-								<Footer />
-							</AuthGuard>
-						);
+			<AuthGuard>
+				<Navbar />
+				<Dashboard  />
+				<Footer />
+			</AuthGuard>
+			  );
 
 			}
-			
-	
 			
 
 
@@ -378,51 +402,27 @@ function MainLayout() {
 	   <Route path="/Cart" element={<CartPage />} />
 	   <Route  path="/login-register"  element={<LoginRegisterPage />}/>
 	    <Route path="/OrderReview" element={<OrderReviewPage />} />
+		 <Route path="/pending-order-review" element={<PendingOrderReviewPage />} />
+		 <Route     path="/stripe-checkout-pending"      element={<StripeCheckoutPendingPage/>} />
 		<Route path="/testimonials" element={<TestimonialsPage />} />
 		<Route path="/speaker-details/:id" element={<SpeakerDetails />} />
 		<Route path="/order-form/:slug" element={<OrderForm />}/>
 		<Route  path="/forgot-password"  element={<ForgotPasswordPage />}/>
 		<Route     path="/stripe-checkout"      element={<StripeCheckoutPage />}/>
 		<Route    path="/payment-success"    element={<PaymentSuccessPage />}/>
-		<Route
-  path="/dashboard"
-  element={<DashboardPage />}
-/>
+		<Route   path="/dashboard"  element={<DashboardPage />}	/>
 		
     </Routes>
   );
 }
 
-
-
-		function AppContent() {
-
-  const location = useLocation();
-
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-
-    setLoading(true);
-
-    const timer = setTimeout(() => {
-      setLoading(false);
-    }, 1300);
-
-    return () => clearTimeout(timer);
-
-  }, [location.pathname]);
-
+function App() {
   return (
     <>
-      {loading && <Preloader />}
+     
       <MainLayout />
     </>
   );
-}
-
-function App() {
-  return <AppContent />;
 }
 
 export default App;

@@ -13,24 +13,38 @@ function LiveWebinars() {
 	}, []);
 
 	const getLiveWebinars = async () => {
+		
 	  try {
+		  
 		setLoading(true);
 
 		const response = await axios.get(
-		  `${API_URL}/?Website=${WEBSITE}`
+		  `${API_URL}/live-webinar-list?Website=${WEBSITE}`
 		);
 
-		const data = response.data || [];
+		console.log("Live Webinar API Response:", response.data);
+
+		const data = Array.isArray(response.data?.data)
+		  ? response.data.data
+		  : [];
 
 		const liveWebinars = data.filter(
 		  (item) =>
-			item.sessionLive === true &&
-			item.status === "Active"
+			item.type?.toLowerCase() === "live" &&
+			Number(item.status) === 1 &&
+			Number(item.hide_webinar) === 1
 		);
 
+		console.log("Filtered Live Webinars:", liveWebinars);
+
 		setWebinars(liveWebinars);
+		
 	  } catch (error) {
-		console.log(error);
+		console.error(
+		  "Live Webinar API Error:",
+		  error.response?.data || error.message
+		);
+		setWebinars([]);
 	  } finally {
 		setLoading(false);
 	  }
@@ -210,7 +224,54 @@ function LiveWebinars() {
     }
 }
 
+.webinar-metatop{
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: #333;
+    font-size: 15px;
+}
 
+.webinar-infot{
+    display: inline-flex;
+    align-items: center;
+    gap: 18px;
+    margin-left: 15px;
+    flex-wrap: wrap;
+}
+
+.webinar-metatop{
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 16px;
+    color: #333;
+}
+
+.webinar-metatop i{
+    color: #f26b65;
+}
+.webinar-top{
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    margin-bottom: 15px;
+    flex-wrap: wrap;
+}
+
+
+
+.certificate-badge {
+    display: inline-block;
+    padding: 5px;
+    border: 2.5px solid #525FE1;
+    border-radius: 6px;
+    color: #143D8D !important;
+    background-color: #F2F4FF;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.4;
+}
 
 `}</style>
 
@@ -220,86 +281,93 @@ function LiveWebinars() {
 
                <div className="row">
 
-  {loading ? (
+					  {loading ? (
 
-    <div className="col-12 text-center py-5">
-      <h4>Loading Live Webinars...</h4>
-    </div>
+						<div className="col-12 text-center py-5">
+						  <h4>Loading Live Webinars...</h4>
+						</div>
 
-  ) : webinars.length > 0 ? (
+					  ) : webinars.length > 0 ? (
 
-    webinars.map((item) => {
+						webinars.map((item) => {
 
-      const [year, monthNo, day] = item.date.split("-");
+							   const [year, monthNo, day] = item.date.split("-");
+							
+					const months = [
+					  "JAN", "FEB", "MAR", "APR", "MAY", "JUN",
+					  "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"
+					];
 
-const months = [
-  "JAN", "FEB", "MAR", "APR", "MAY", "JUN",
-  "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"
-];
+					const month = months[parseInt(monthNo, 10) - 1];
 
-const month = months[parseInt(monthNo, 10) - 1];
+					// Days Left
+					const webinarDate = new Date(item.date);
 
-// Days Left
-const webinarDate = new Date(item.date);
-
-const daysLeft = Math.max(
-  0,
-  Math.ceil(
-    (webinarDate.getTime() - new Date().getTime()) /
-    (1000 * 60 * 60 * 24)
-  )
-);
+					const daysLeft = Math.max(
+					  0,
+					  Math.ceil(
+						(webinarDate.getTime() - new Date().getTime()) /
+						(1000 * 60 * 60 * 24)
+					  )
+					);
 
       return (
         <div className="col-12" key={item.id}>
 
-          <div className="webinar-card">
+			<div className="webinar-card">
 
-            <div className="webinar-date">
-              <span className="month">{month}</span>
-              <h3>{day}</h3>
-            </div>
-
-            <div className="webinar-content">
-
-              <span className="webinar-badge">
-                <i className="fa fa-video-camera"></i>
-                {" "}Live Webinar
-              </span>
-
-              <h3>{item.topic}</h3>
-
-              <div className="webinar-meta">
-
-                <span>
-    <i className="fa fa-calendar"></i>
-    {`${month} ${day}, ${year}`}
-</span>
-
-                <span>
-                  <i className="fa fa-clock-o"></i>
-                   {new Date(`2000-01-01 ${item.time}`).toLocaleTimeString("en-US", {
-										hour: "2-digit",
-										minute: "2-digit",
-										hour12: true,
-									  })} ET
-                </span>
-
-                <span>
-                  <i className="fa fa-building"></i>
-                  {item.industry}
-                </span>
+				<div className="webinar-date">
+					<span className="month">{month}</span>
+					<h3>{day}</h3>
+					<strong>{year}</strong>
+				</div>
 				
-				<span><i class="fa fa-user"></i>{item.speaker}</span>
- 
-                <span>
-                  <i className="fa fa-hourglass-half"></i>
-                  {item.duration} mins
-                </span>
+				<div className="webinar-content">
 
-              </div>
+				    <span className="webinar-badge">
+						 <i className="fa fa-video-camera"></i>
+						 {" "}Live Webinar
+				    </span>
 
-            </div>
+					<div className="webinar-infot">
+						<span className="webinar-metatop">
+							<i className="fa fa-clock-o"></i>
+
+								{`${String(item.time || "0").padStart(2, "0")}:${String(
+								  item.minute ?? 0
+								).padStart(2, "0")} ${String(item.ampm || "").toUpperCase()}`}{" "}
+								{item.timezone || "ET"}
+								
+						</span>
+
+						<span className="webinar-metatop">
+							<i className="fa fa-hourglass-half"></i>
+							{item.length} mins
+						</span>
+					</div>
+
+					<h3>{item.conference_name}</h3>
+
+					<div className="webinar-meta">
+
+						<span>
+						  <i className="fa fa-building"></i>
+						  {item.category_name}
+						</span>
+						
+						<span><i class="fa fa-user"></i>{item.speaker_name}</span>
+														
+
+						{Array.isArray(item.ceu_provider_names) &&
+						  item.ceu_provider_names.length > 0 && (
+							<span className="certificate-badge ms-3">
+							  {item.ceu_provider_names.join(", ")} Approved
+							</span>
+						  )}
+
+					</div>
+
+				</div>
 
             <div className="webinar-action">
 
@@ -318,7 +386,7 @@ const daysLeft = Math.max(
               </div>
 
               <Link
-                to={`/WebinarDetails/${item.webinar_url}`}
+                to={`/WebinarDetails/${item.conference_url}`}
                 className="details-btn"
               >
                 View Details

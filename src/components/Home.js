@@ -3,92 +3,146 @@ import { Link } from "react-router-dom";
 import { useNavigate } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import axios from "axios";
-import { API_URL, WEBSITE } from "../config";
+import { API_URL, WEBSITE, IMAGE_URL } from "../config";
 
 
 
 function Home() {
 	
-	const [webinars, setWebinars] = useState([]);
-	const [speakers, setSpeakers] = useState([]);
-	const navigate = useNavigate();
-	const [searchKeyword, setSearchKeyword] = useState("");
 	
-const upcomingWebinars = webinars.filter(
-  (item) =>
-    item?.status?.toLowerCase() === "active" &&
-    (
-      item.sessionLive === true ||
-      item.sessionLive === "true"
-    )
-);
+		const webinarCacheKey = `${WEBSITE}_/webinar-list`;
 
-const onDemandWebinars = webinars.filter(
-  (item) =>
-    item?.status?.toLowerCase() === "active" &&
-    (
-      item.sessionLive === false ||
-      item.sessionLive === "false"
-    )
-);
+		const [webinars, setWebinars] = useState(() => {
+		  try {
+			const cached = sessionStorage.getItem(webinarCacheKey);
+			return cached ? JSON.parse(cached) : [];
+		  } catch {
+			return [];
+		  }
+		});
 
+		const [webinarsLoading, setWebinarsLoading] = useState(() => {
+		  try {
+			return !sessionStorage.getItem(webinarCacheKey);
+		  } catch {
+			return true;
+		  }
+		});
+
+		const speakerCacheKey = `${WEBSITE}_speaker_list`;
+
+		const [speakers, setSpeakers] = useState(() => {
+		  try {
+			const cached = sessionStorage.getItem(speakerCacheKey);
+			const parsed = cached ? JSON.parse(cached) : [];
+			return Array.isArray(parsed) ? parsed : [];
+		  } catch {
+			return [];
+		  }
+		});
+		
+		const [speakersLoading, setSpeakersLoading] = useState(() => {
+		  try {
+			const cached = sessionStorage.getItem(speakerCacheKey);
+			return !cached || !Array.isArray(JSON.parse(cached));
+		  } catch {
+			return true;
+		  }
+		});
+		
+		const navigate = useNavigate();
+		const [searchKeyword, setSearchKeyword] = useState("");
+
+	
+
+		const upcomingWebinars = webinars.filter(
+		  (item) =>
+			Number(item?.status) === 1 &&
+			item?.type?.toLowerCase() === "live"
+		);
+
+		const onDemandWebinars = webinars.filter(
+		  (item) =>
+			Number(item?.status) === 1 &&
+			item?.type?.toLowerCase() === "recorded"
+		);
+		
 
 	useEffect(() => {
-		 axios
-    .get(`${API_URL}/?Website=${WEBSITE}`)
-    .then((res) => {
+		
+		
+		axios
+		  .get(`${API_URL}/webinar-list?Website=${WEBSITE}`)
+		  .then((res) => {
+			let data = [];
 
-      console.log("FULL RESPONSE:", res.data);
+			if (Array.isArray(res.data)) {
+			  data = res.data;
+			} else if (Array.isArray(res.data?.data)) {
+			  data = res.data.data;
+			} else if (Array.isArray(res.data?.body)) {
+			  data = res.data.body;
+			} else if (
+			  res.data &&
+			  Array.isArray(res.data[0])
+			) {
+			  data = res.data[0];
+			}
 
-      let data = [];
+			setWebinars(data);
 
-      if (Array.isArray(res.data)) {
-        data = res.data;
-      }
-      else if (Array.isArray(res.data.data)) {
-        data = res.data.data;
-      }
-      else if (Array.isArray(res.data.body)) {
-        data = res.data.body;
-      }
-      else if (
-        res.data &&
-        Array.isArray(res.data[0])
-      ) {
-        data = res.data[0];
-      }
+			try {
+			  sessionStorage.setItem(
+				webinarCacheKey,
+				JSON.stringify(data)
+			  );
+			} catch (error) {
+			  console.warn("Webinar cache could not be saved:", error);
+			}
+		  })
+		  .catch((err) => {
+			console.error("Webinar API Error:", err);
+		  })
+		  .finally(() => {
+			setWebinarsLoading(false);
+		  });
 
-      console.log("WEBINARS:", data);
-
-      setWebinars(data);
-
-    })
-    .catch((err) => {
-      console.log(err);
-    });
 	
-	
-	
+
 	 // SPEAKERS API
-  axios
-    .get(`${API_URL}/speaker?Website=${WEBSITE}`)
-    .then((res) => {
+	axios
+	  .get(`${API_URL}/speaker-list?Website=${WEBSITE}`)
+	  .then((res) => {
+		console.log("SPEAKERS API:", res.data);
 
-      console.log("SPEAKERS:", res.data);
+		const speakerData = Array.isArray(res.data?.data)
+		  ? res.data.data
+		  : [];
 
-      if (Array.isArray(res.data)) {
-		  
-       const activeSpeakers = res.data.filter(
-            (item) => item.status === "Active"
-          );
+		const activeSpeakers = speakerData.filter(
+		  (item) => Number(item.status) === 1
+		);
 
-          setSpeakers(activeSpeakers);
-      }
+		// Update speakers state
+		setSpeakers(activeSpeakers);
 
-    })
-    .catch((err) => {
-      console.log(err);
-    });
+		// Save active speakers in sessionStorage
+		try {
+		  sessionStorage.setItem(
+			speakerCacheKey,
+			JSON.stringify(activeSpeakers)
+		  );
+		} catch (error) {
+		  console.warn("Speaker cache could not be saved:", error);
+		}
+	  })
+	  .catch((err) => {
+		console.error("Speakers API Error:", err);
+		// Cache available ho to purane speakers screen par rahenge
+	  })
+	  .finally(() => {
+		setSpeakersLoading(false);
+	  });
 
 
 
@@ -194,12 +248,14 @@ const onDemandWebinars = webinars.filter(
 
   <>
   
-  <style>{`
+ <style>{`
   /* iPad Pro */
 /* ===========================
    iPad Pro (768px - 1194px)
 =========================== */
-
+.tablet-hrci{
+    display:none;
+}
 @media only screen and (min-width:768px) and (max-width:1194px){
 
     /* Hero Section */
@@ -236,6 +292,7 @@ const onDemandWebinars = webinars.filter(
     .banner_subs2{
         display:flex;
         width:100%;
+		margin-top:7px;
     }
 
     .home_si2{
@@ -255,6 +312,7 @@ const onDemandWebinars = webinars.filter(
         display:grid;
         grid-template-columns:repeat(3,1fr);
         gap:18px;
+		right: 0px;
     }
 
     .hero-card{
@@ -282,6 +340,200 @@ const onDemandWebinars = webinars.filter(
 	   
  
 }
+
+
+.sponsor-content{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    width:100%;
+}
+
+.sponsor-left{
+    display:flex;
+    align-items:flex-start;
+    gap:18px;
+    flex:1;
+}
+
+.sponsor-right{
+    margin-left:20px;
+}
+
+.sponsor-right img{
+    width:90px;
+    background:#fff;
+    border-radius:8px;
+    padding:4px;
+}
+
+/* Tablet */
+@media(max-width:1199px){
+
+.sponsor-right{
+    display:none;
+}
+
+}
+
+/* Mobile */
+@media(max-width:767px){
+
+.sponsor-right{
+    display:none;
+}
+
+}
+
+@media (min-width:1200px){
+
+.sponsor-right{
+    display:block;
+}
+
+.tablet-hrci{
+    display:none;
+}
+
+}
+
+@media (min-width:768px) and (max-width:1199px){
+
+.sponsor-right{
+    display:none;
+}
+
+.tablet-hrci{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    flex:0 0 70px;
+}
+
+.tablet-hrci img{
+    width:60px;
+}
+
+.hero-search-row{
+    display:flex;
+    align-items:center;
+    gap:12px;
+}
+
+.home_sb2{
+    flex:1;
+}
+
+}
+
+
+.desktop-only{
+    display:block;
+}
+
+@media(max-width:1199px){
+    .desktop-only{
+        display:none;
+    }
+}
+
+
+@media (max-width:767px){
+
+.tablet-hrci{
+    display:none !important;
+}
+
+.sponsor-right{
+    display:none !important;
+}
+
+.hero-search-row{
+    display:block;
+}
+
+}
+
+.hero-right{
+    position: relative;
+}
+
+.hero-boxes{
+    position: relative;
+}
+/*
+.card-three{
+    width: calc(100% - 180px);    logo ke liye right side space 
+}
+*/
+.hero-hrci{
+       position: absolute;
+    right: -148px;
+    top: 211px;
+    width: 134px;
+}
+
+.hero-hrci img{
+    width: 100%;
+    background: #fff;
+    border-radius: 8px;
+    padding: 4px;
+    box-shadow: 0 5px 15px rgba(0,0,0,.15);
+}
+
+
+
+.hero-shrm{
+       position: absolute;
+    right: -148px;
+    top: 52px;
+    width: 134px;
+}
+
+.hero-shrm img{
+    width: 100%;
+    background: #fff;
+    border-radius: 8px;
+    padding: 4px;
+    box-shadow: 0 5px 15px rgba(0,0,0,.15);
+}
+
+@media (max-width:1199px){
+    .card-three{
+        width:100%;
+    }
+
+    .hero-hrci{
+        display:none;
+    }
+}
+
+
+/* Nest Hub / Small Desktop */
+@media (min-width:1200px) and (max-width:1366px){
+/*
+    .card-three{
+        width: calc(100% - 150px);
+    }*/
+
+    hero-hrci {
+        width: 131px;
+        right: -148px;
+        top: 219px;
+	}
+
+    .hero-card p{
+        font-size:14px;
+        line-height:1.5;
+    }
+	
+	.hero-boxes {
+    position: relative;
+    right: 99px;
+}
+}
+
+
   `}</style>
   
 	<Helmet>
@@ -341,19 +593,69 @@ const onDemandWebinars = webinars.filter(
            
 
             <div className="hero-card card-three">
-                <div className="hero-icon">
-                    <i className="fa fa-handshake-o"></i>
-                </div>
+			   <div className="sponsor-content">
 
-                <div>
-                    <h5>Sponsorship Program</h5>
-                    <p>
-                        Promote your business through webinar sponsorship opportunities.
-                    </p>
-                </div>
-            </div>
+					<div className="sponsor-left">
+		                <div className="hero-icon">
+		                    <i className="fa fa-handshake-o"></i>
+		                </div>
+
+		                <div>
+		                    <h5>Digital Download</h5>
+		                    <p>
+		                        Digital Download provides you the lifetime access for a webinar. So you can watch it anytime as per your convenience.
+		                    </p>
+		                </div>
+            		</div>
+
+					
+				</div>
+			<div className="hero-hrci desktop-only">
+				    <a
+				        href="https://webinarprof.s3.us-east-1.amazonaws.com/certificate.pdf"
+				        target="_blank"
+				        rel="noopener noreferrer"
+				    >
+				        <img
+				            src="/assets/img/hrci-recertification-provider-seal.png"
+				            alt="HRCI"
+				        />
+				    </a>
+				</div>
+
+				<div className="hero-shrm desktop-only">
+				  
+				        <img
+				            src="https://webinarprof.s3.us-east-1.amazonaws.com/shrm-recertification-provider.png"
+				            alt="HRCI"
+				        />
+				    
+				</div>
+			</div>
 
         </div>
+
+		<div className="hero-search-row">
+
+			<div className="tablet-hrci">
+								 <a
+				        href="https://webinarprof.s3.us-east-1.amazonaws.com/certificate.pdf"
+				        target="_blank"
+				        rel="noopener noreferrer"
+				    >
+				<img
+					src="/assets/img/hrci-recertification-provider-seal.png"
+					alt="HRCI"
+				/>
+						</a>
+			</div>
+
+			<div className="tablet-hrci">
+				<img
+					src="https://webinarprof.s3.us-east-1.amazonaws.com/shrm-recertification-provider.png"
+					alt="SHRM"
+				/>
+			</div>
 
         <div className="home_sb2 mt-4">
 
@@ -375,7 +677,7 @@ const onDemandWebinars = webinars.filter(
                     }
                 >
                     Search
-                    <i className="fa fa-paper-plane"></i>
+                    <i className="fa fa-paper-plane ms-2"></i>
                 </button>
 
             </form>
@@ -385,6 +687,7 @@ const onDemandWebinars = webinars.filter(
     </div>
 
 </div>
+						</div>
 			</div>
 		</div>
 	</section>
@@ -575,6 +878,60 @@ const onDemandWebinars = webinars.filter(
         flex-direction:column;
     }
 }
+
+
+
+.webinar-metatop{
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: #333;
+    font-size: 15px;
+}
+
+.webinar-infot{
+    display: inline-flex;
+    align-items: center;
+    gap: 18px;
+    margin-left: 15px;
+    flex-wrap: wrap;
+}
+
+.webinar-metatop{
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 16px;
+    color: #333;
+}
+
+.webinar-metatop i{
+    color: #f26b65;
+}
+.webinar-top{
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    margin-bottom: 15px;
+    flex-wrap: wrap;
+}
+
+
+
+.certificate-badge {
+    display: inline-block;
+    padding: 5px;
+    border: 2.5px solid #525FE1;
+    border-radius: 6px;
+    color: #143D8D !important;
+    background-color: #F2F4FF;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.4;
+}
+
+
+
 `}</style>
 
 
@@ -623,7 +980,7 @@ const onDemandWebinars = webinars.filter(
                         data-bs-toggle="pill"
                         data-bs-target="#ondemand"
                         type="button">
-                    On-Demand
+                    Recorded
                 </button>
             </li>
 
@@ -639,34 +996,34 @@ const onDemandWebinars = webinars.filter(
 
                 <div className="row">
 					
-					   {upcomingWebinars.length > 0 ? (
+					   {webinarsLoading ? (
+							<div className="col-12 text-center py-5">
+							  <p>Loading webinars...</p>
+							</div>
+						  ) : upcomingWebinars.length > 0 ? (
 
-						  upcomingWebinars.slice(0, 5).map((item) => {
+						  upcomingWebinars.map((item) => {
 
-							    // DB Date
-								
-								console.log(item.date);
-								console.log(item);
-const [year, monthNo, day] = item.date.split("-");
+						const [year, monthNo, day] = item.date.split("-");
 
-const months = [
-  "JAN", "FEB", "MAR", "APR", "MAY", "JUN",
-  "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"
-];
+							const months = [
+							  "JAN", "FEB", "MAR", "APR", "MAY", "JUN",
+							  "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"
+							];
 
-const month = months[parseInt(monthNo, 10) - 1];
+							const month = months[parseInt(monthNo, 10) - 1];
 
-// Days Left
-const webinarDate = new Date(item.date);
+							// Days Left
+							const webinarDate = new Date(item.date);
 
-const daysLeft = Math.max(
-  0,
-  Math.ceil(
-    (webinarDate.getTime() - new Date().getTime()) /
-    (1000 * 60 * 60 * 24)
-  )
-);
-
+							const daysLeft = Math.max(
+							  0,
+							  Math.ceil(
+								(webinarDate.getTime() - new Date().getTime()) /
+								(1000 * 60 * 60 * 24)
+							  )
+							);
+						
 					
                      return (
 						<div className="col-12" key={item.id}>
@@ -676,6 +1033,7 @@ const daysLeft = Math.max(
 								<div className="webinar-date">
 									<span className="month">{month}</span>
 									<h3>{day}</h3>
+						            <strong>{year}</strong>
 								 </div>
 
 								<div className="webinar-content">
@@ -683,32 +1041,64 @@ const daysLeft = Math.max(
 									<span className="webinar-badge">
 										<i className="fa fa-video-camera"></i> Live Webinar
 									</span>
+									
+						 
+									<div className="webinar-infot">
+										<span className="webinar-metatop">
+											<i className="fa fa-clock-o"></i>
+										   
+												{(() => {
+												  const hour = parseInt(item.time, 10);
+												  const minute = parseInt(item.minute ?? 0, 10);
+												  const ampm = String(item.ampm ?? "am").toUpperCase();
 
-									 <h3>{item.topic}</h3>
+												 if (
+														!Number.isFinite(hour) ||
+														hour < 1 ||
+														hour > 12 ||
+														!Number.isFinite(minute) ||
+														minute < 0 ||
+														minute > 59
+													) {
+														return "Time unavailable";
+													}
+												
+												  return `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")} ${ampm} ${item.timezone || "ET"}`;
+												})()}
+											
+										</span>
+								
+										<span className="webinar-metatop">
+											<i className="fa fa-hourglass-half"></i>
+											{item.length} mins
+										</span>
+										
+									</div>
+
+									<h3>{item.conference_name}</h3>
 
 									<div className="webinar-meta">
-									<span>
-										  <i className="fa fa-calendar"></i>
-										  {`${month} ${day}, ${year}`}
+									
+										<span>
+										
+											  <i className="fa fa-calendar"></i>
+											  {`${month} ${day}, ${year}`}
+											  
 										</span>
-
-									  <span>
-										<i className="fa fa-clock-o"></i>
-										  {new Date(`2000-01-01 ${item.time}`).toLocaleTimeString("en-US", {
-											hour: "2-digit",
-											minute: "2-digit",
-											hour12: true,
-										  })} ET
-									  </span>
 									  
-									  <span><i class="fa fa-building"></i>{item.industry}</span>
+										<span><i class="fa fa-building"></i>{item.category_name}</span>
 									  
-									  <span><i class="fa fa-user"></i>{item.speaker}</span>
+										<span><i class="fa fa-user"></i>{item.speaker_name}</span>
+									
+									
+										{Array.isArray(item.ceu_providers) &&
+										  item.ceu_providers.length > 0 && (
+											<span className="certificate-badge ms-3">
+											  {item.ceu_providers.join(", ")} Approved
+											</span>
+										  )}
 
-									  <span>
-										<i className="fa fa-hourglass-half"></i>
-										{item.duration} mins
-									  </span>
+												
 									</div>
 
 								</div>
@@ -730,7 +1120,7 @@ const daysLeft = Math.max(
 									</div>
 
 									<Link
-									  to={`/WebinarDetails/${item.webinar_url}`}
+									  to={`/WebinarDetails/${item.conference_url}`}
 									  className="details-btn"
 									>
 									  View Details
@@ -766,18 +1156,22 @@ const daysLeft = Math.max(
 
                 <div className="row">
 				
-				 {onDemandWebinars.length > 0 ? (
+				  {webinarsLoading ? (
+						<div className="col-12 text-center py-5">
+						  <p>Loading webinars...</p>
+						</div>
+					  ) : onDemandWebinars.length > 0 ? (
 
-				  onDemandWebinars.slice(0, 5).map((item) => {
+				  onDemandWebinars.map((item) => {
 
-					const [year, monthNo, day] = item.date.split("-");
+				const [year, monthNo, day] = item.date.split("-");
 
-const months = [
-  "JAN", "FEB", "MAR", "APR", "MAY", "JUN",
-  "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"
-];
+						const months = [
+						  "JAN", "FEB", "MAR", "APR", "MAY", "JUN",
+						  "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"
+						];
 
-const month = months[parseInt(monthNo, 10) - 1];
+						const month = months[parseInt(monthNo, 10) - 1];
 					  
 					return (
 					
@@ -788,6 +1182,7 @@ const month = months[parseInt(monthNo, 10) - 1];
                             <div className="webinar-date">
 							  <span className="month">{month}</span>
 							  <h3>{day}</h3>
+						     <strong>{year}</strong>
 							</div>
 
                             <div className="webinar-content">
@@ -797,30 +1192,56 @@ const month = months[parseInt(monthNo, 10) - 1];
                                     Recorded Webinar
                                 </span>
 
-                               <h3>{item.topic}</h3>
+										<div className="webinar-infot">
+        <span className="webinar-metatop">
+            <i className="fa fa-clock-o"></i>
+           
+			{(() => {
+			  const hour = parseInt(item.time, 10);
+			  const minute = parseInt(item.minute ?? 0, 10);
+			  const ampm = String(item.ampm ?? "am").toUpperCase();
+
+			  if (
+				!Number.isFinite(hour) ||
+				hour < 1 ||
+				hour > 12 ||
+				!Number.isFinite(minute) ||
+				minute < 0 ||
+				minute > 59
+			  ) {
+				return "Time unavailable";
+			  }
+
+			  return `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")} ${ampm} ${item.timezone || "ET"}`;
+			})()}
+
+        </span>
+
+        <span className="webinar-metatop">
+            <i className="fa fa-hourglass-half"></i>
+            {item.length} mins
+        </span>
+    </div>
+
+                               <h3>{item.conference_name}</h3>
 
                                 <div className="webinar-meta">
 
-								    									<span>
-  <i className="fa fa-calendar"></i>
-  {`${month} ${day}, ${year}`}
-</span>
-									<span>
-									  <i className="fa fa-clock-o"></i>
-									  {new Date(`2000-01-01 ${item.time}`).toLocaleTimeString("en-US", {
-										hour: "2-digit",
-										minute: "2-digit",
-										hour12: true,
-									  })} ET
-									</span>
+								 
 									
-									<span><i class="fa fa-building"></i>{item.industry}</span>
-									 <span><i class="fa fa-user"></i>{item.speaker}</span>
+									<span><i class="fa fa-building"></i>{item.category_name}</span>
+									 <span><i class="fa fa-user"></i>{item.speaker_name}</span>
 
-								    <span>
-										<i className="fa fa-hourglass-half"></i>
-										{item.duration} mins
-									</span>
+								   
+										
+									{Array.isArray(item.ceu_providers) &&
+									  item.ceu_providers.length > 0 && (
+										<span className="certificate-badge ms-3">
+										  {item.ceu_providers.join(", ")} Approved
+										</span>
+									  )}
+
+
 
 								</div>
 
@@ -829,7 +1250,7 @@ const month = months[parseInt(monthNo, 10) - 1];
                             <div className="webinar-action">
 
 								<Link
-								  to={`/WebinarDetails/${item.webinar_url}`}
+								  to={`/WebinarDetails/${item.conference_url}`}
 								  className="details-btn"
 								>
 								  View Details
@@ -861,10 +1282,10 @@ const month = months[parseInt(monthNo, 10) - 1];
             </div>
 
         </div>
-		
-		<div className="row justify-content-center mt-4">
+
+					<div className="row justify-content-center mt-4">
 				 <div className="col-10 col-sm-6 col-md-4 text-center">
-					<a href="/Speakers" className="btn_one w-100 py-2">
+					<a href="/webinars" className="btn_one w-100 py-2">
 						View All Webinars
 					</a>
 				</div>
@@ -883,14 +1304,34 @@ const month = months[parseInt(monthNo, 10) - 1];
 			<div className="row part_bg">
 				<div className="col-lg-8 col-sm-8 col-xs-12">
 					<div className="partner_title">
-						<h3>Trusted by <span>86,000+</span> global companies to unlock stronger performance and results. </h3>
+						<h3>Profs Training is an <span>HRCI</span>® Approved Recertification Provider. Eligible HR programs may be approved for HRCI recertification credit toward aPHR®, PHR®, PHRca®, SPHR®, GPHR®, PHRi™ and SPHRi™ recertification. </h3>
 					</div>
 				</div>
 				<div className="col-lg-4 col-sm-4 col-xs-12 text-center">
 					<div className="partner">
-						<a href="#"><img src="/assets/img/clients/shrm_logo.jpg" alt="image" /></a>
+						 <a href="https://webinarprof.s3.us-east-1.amazonaws.com/certificate.pdf"
+				        target="_blank"
+				        rel="noopener noreferrer"
+				    ><img src="/assets/img/hrci-recertification-provider-seal.png" alt="image" />
+							</a>
 						
-						<a href="#"><img src="/assets/img/clients/hrci_logo.jpg" alt="image"/></a>
+						
+						
+					</div>
+				</div>
+			</div>
+
+
+			<div className="row part_bg mt-3">
+				<div className="col-lg-8 col-sm-8 col-xs-12">
+					<div className="partner_title">
+						<h3>Profs Training is recognized by <span>SHRM </span> to offer Professional Development Credits (PDCs) for SHRM-CP® or SHRM-SCP® recertification activities. </h3>
+					</div>
+				</div>
+				<div className="col-lg-4 col-sm-4 col-xs-12 text-center">
+					<div className="partner">
+						<img src="/assets/img/shrm-recertification-provider.png" alt="image" />
+							
 						
 					</div>
 				</div>
@@ -1133,29 +1574,32 @@ const month = months[parseInt(monthNo, 10) - 1];
 				<p>Hear from top experts who ensure you never miss important updates or compliance requirements in your profession.</p>
 			</div>
 			<div className="row">
-			
-			 {speakers.length > 0 ? (
-
-				speakers
-				  .filter((item) => item.status === "Active")
-				  .slice(0, 8)
-				  .map((item) => (
+				{speakersLoading ? (
+  <div className="col-12 text-center py-5">
+    <p>Loading speakers...</p>
+  </div>
+) : speakers.length > 0 ? (
+  speakers.map((item) => (
 			
 				<div className="col-lg-3 col-sm-6 col-xs-12 wow fadeInUp" data-wow-duration="1s" data-wow-delay="0.1s"
-					data-wow-offset="0"  key={item.id}>
+					data-wow-offset="0"  key={item.slug_url}>
 					<div className="our-team mb-4">
 						<div className="team-content">
-							 <Link to={`/speaker-details/${item.id}`}>
+							<Link to={`/speaker-details/${item.slug_url}`}>
 
-								<img
-								  src={item.photo}
-								  alt={item.name}
-								  style={{
-									width: "90%",
-									height: "200px",
-									objectFit: "cover",
-								  }}
-								/>
+									<img
+									  src={
+										item.feature_path
+										  ? `${IMAGE_URL}/${item.feature_path.replace(/^\/+/, "")}`
+										  : "/images/default-speaker.png"
+									  }
+									  alt={item.feature_img || item.full_name}
+									  style={{
+										width: "90%",
+										height: "200px",
+										objectFit: "cover",
+									  }}
+									/>
 
 							</Link>
 							
@@ -1164,16 +1608,16 @@ const month = months[parseInt(monthNo, 10) - 1];
 							
 						  <h3>
 							<Link
-							  to={`/speaker-details/${item.id}`}
+							  to={`/speaker-details/${item.slug_url}`}
 							  style={{
 								color: "#222",
 								textDecoration: "none",
 							  }}
 							>
-							  {item.name}
+							  {item.full_name}
 							</Link>
 						  </h3>
-							<span>{item.industry}</span>
+							<span>{item.testimonial}</span>
 						</div>
 						
 					</div>
@@ -1186,14 +1630,14 @@ const month = months[parseInt(monthNo, 10) - 1];
 					<div className="col-12 text-center">
 					  <h4>No Speakers Found</h4>
 					</div>
-
+					
 				  )}
 				
 				
 			</div>
 			<div className="row justify-content-center mt-4">
 				 <div className="col-10 col-sm-6 col-md-4 text-center">
-					<a href="/Speakers" className="btn_one w-100 py-2">
+					<a href="/speakers" className="btn_one w-100 py-2">
 						More Speakers
 					</a>
 				</div>
@@ -1247,7 +1691,7 @@ const month = months[parseInt(monthNo, 10) - 1];
 	<section className="testi_area section-padding">
 		<div className="container">
 			<div className="section-title">
-				<h2>Why Professionals Choose Us<br />Then the testimonial review</h2>
+				<h2>Why Professionals Choose Us</h2>
 			</div>
 			<div className="row">
 				<div className="col-lg-12 col-sm-12 col-xs-12">

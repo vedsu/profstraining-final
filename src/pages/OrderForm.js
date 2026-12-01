@@ -8,18 +8,72 @@ function OrderForm() {
 
   const [webinar, setWebinar] = useState(null);
 
-  useEffect(() => {
-    axios
-      .get(
-         `${API_URL}/webinar/${slug}?Website=${WEBSITE}`
-      )
-      .then((res) => {
-        setWebinar(res.data);
-      })
-      .catch((err) => {
-        console.log(err);
+
+useEffect(() => {
+  const getOrderFormDetails = async () => {
+    try {
+      const res = await axios.get(
+        `${API_URL}/conference-details/${slug}?Website=${WEBSITE}`
+      );
+
+      const response = res.data;
+      const conference = response.conference || {};
+      const conferenceInfo = response.conference_info || {};
+
+      const trainingOptions = Array.isArray(response.training_options)
+        ? response.training_options
+        : [];
+
+      const getOptionPrice = (name) => {
+        const option = trainingOptions.find(
+          (item) =>
+            String(item.name || "").trim().toLowerCase() ===
+            name.toLowerCase()
+        );
+
+        return Number(option?.price || 0);
+      };
+
+      setWebinar({
+        ...conference,
+        ...conferenceInfo,
+
+        id: conference.id,
+        conference_name: conference.conference_name || "",
+        conference_url: conference.conference_url || "",
+        date: conference.date || "",
+        time: conference.time || "",
+        minute: conference.minute ?? 0,
+        ampm: conference.ampm || "",
+        timezone: conference.timezone || "ET",
+        type: conference.type || "",
+        length: conference.length || 0,
+        webinar_id: conference.webinar_id || "",
+        speaker_name: conference.speaker_name || "",
+        category_name: conference.category_name || "",
+		
+        training_options: trainingOptions,
+        ceu_providers: Array.isArray(response.ceu_providers)
+          ? response.ceu_providers
+          : [],
+
+        sessionLive:
+          String(conference.type || "").toLowerCase() === "live",
+
+        priceLive: getOptionPrice("Live Session"),
+        priceRecording: getOptionPrice("Recording"),
+        priceDigitalDownload: getOptionPrice("Digital Download"),
+        priceTranscript: getOptionPrice("Transcript (PDF)"),
+		
       });
-  }, [slug]);
+    } catch (error) {
+      console.error("Order Form API Error:", error);
+    }
+  };
+
+  getOrderFormDetails();
+}, [slug]);
+
 
   if (!webinar) {
     return <div className="text-center p-5">Loading...</div>;
@@ -229,7 +283,7 @@ function OrderForm() {
 
             <div className="logo">
               <img
-                src="https://profstraining.com/img/New%20Pharma%20Profs%20(1).png"
+                src="https://allconference.s3.amazonaws.com/New%20Pharma%20Profs%20(1).png?AWSAccessKeyId=AKIA4JNMSYDOKTNH5XP2&Expires=2072282731&Signature=41z%2BY02FDCYnY/wZcky7s4%2BLB/A%3D"
                 alt="Logo"
               />
             </div>
@@ -359,7 +413,7 @@ function OrderForm() {
 
                   <td>
                     <strong>
-                      {webinar.topic}
+                      {webinar.conference_name}
                     </strong>
                   </td>
                 </tr>
@@ -370,22 +424,24 @@ function OrderForm() {
                   </td>
 
                   <td>
-                    <strong>
-                        {new Date(webinar.date).toLocaleDateString("en-US", {
-										month: "long",
-										day: "numeric",
-										year: "numeric",
-									  })}
+                    
+					<strong>
+					  {webinar.date &&
+						new Date(`${webinar.date}T00:00:00`).toLocaleDateString(
+						  "en-US",
+						  {
+							month: "long",
+							day: "numeric",
+							year: "numeric",
+						  }
+						)}
+					  {" , "}
+					  {`${String(webinar.time || "0").padStart(2, "0")}:${String(
+						webinar.minute ?? 0
+					  ).padStart(2, "0")} ${String(webinar.ampm || "").toUpperCase()}`}{" "}
+					  {webinar.timezone || "ET"}
+					</strong>
 
-									  {" , "}
-									    
-                 
-									{new Date(`2000-01-01 ${webinar.time}`).toLocaleTimeString("en-US", {
-										hour: "2-digit",
-										minute: "2-digit",
-										hour12: true,
-									  })} ET
-                    </strong>
                   </td>
                 </tr>
 
@@ -482,7 +538,7 @@ function OrderForm() {
                 <strong>
                   For any queries call at
                   {" "}
-                  +1 844-445-3653
+                  +1 302 520 5300
                 </strong>
                 {" "}
                 or email at

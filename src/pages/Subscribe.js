@@ -18,7 +18,212 @@ const [formData, setFormData] = useState({
 });
 
 const [successMsg, setSuccessMsg] = useState("");
+const [errorMsg, setErrorMsg] = useState("");
 const [loading, setLoading] = useState(false);
+
+
+
+    // =====================================================
+    // COUNTRIES
+    // =====================================================
+
+    const countries = [
+        "Afghanistan",
+        "Albania",
+        "Algeria",
+        "Andorra",
+        "Angola",
+        "Antigua and Barbuda",
+        "Argentina",
+        "Armenia",
+        "Australia",
+        "Austria",
+        "Azerbaijan",
+        "Bahamas",
+        "Bahrain",
+        "Bangladesh",
+        "Barbados",
+        "Belarus",
+        "Belgium",
+        "Belize",
+        "Benin",
+        "Bhutan",
+        "Bolivia",
+        "Bosnia and Herzegovina",
+        "Botswana",
+        "Brazil",
+        "Brunei",
+        "Bulgaria",
+        "Burkina Faso",
+        "Burundi",
+        "Cabo Verde",
+        "Cambodia",
+        "Cameroon",
+        "Canada",
+        "Central African Republic",
+        "Chad",
+        "Chile",
+        "China",
+        "Colombia",
+        "Comoros",
+        "Congo",
+        "Costa Rica",
+        "Croatia",
+        "Cuba",
+        "Cyprus",
+        "Czech Republic",
+        "Denmark",
+        "Djibouti",
+        "Dominica",
+        "Dominican Republic",
+        "Ecuador",
+        "Egypt",
+        "El Salvador",
+        "Equatorial Guinea",
+        "Eritrea",
+        "Estonia",
+        "Eswatini",
+        "Ethiopia",
+        "Fiji",
+        "Finland",
+        "France",
+        "Gabon",
+        "Gambia",
+        "Georgia",
+        "Germany",
+        "Ghana",
+        "Greece",
+        "Grenada",
+        "Guatemala",
+        "Guinea",
+        "Guinea-Bissau",
+        "Guyana",
+        "Haiti",
+        "Honduras",
+        "Hungary",
+        "Iceland",
+        "India",
+        "Indonesia",
+        "Iran",
+        "Iraq",
+        "Ireland",
+        "Israel",
+        "Italy",
+        "Jamaica",
+        "Japan",
+        "Jordan",
+        "Kazakhstan",
+        "Kenya",
+        "Kiribati",
+        "Kuwait",
+        "Kyrgyzstan",
+        "Laos",
+        "Latvia",
+        "Lebanon",
+        "Lesotho",
+        "Liberia",
+        "Libya",
+        "Liechtenstein",
+        "Lithuania",
+        "Luxembourg",
+        "Madagascar",
+        "Malawi",
+        "Malaysia",
+        "Maldives",
+        "Mali",
+        "Malta",
+        "Marshall Islands",
+        "Mauritania",
+        "Mauritius",
+        "Mexico",
+        "Micronesia",
+        "Moldova",
+        "Monaco",
+        "Mongolia",
+        "Montenegro",
+        "Morocco",
+        "Mozambique",
+        "Myanmar",
+        "Namibia",
+        "Nauru",
+        "Nepal",
+        "Netherlands",
+        "New Zealand",
+        "Nicaragua",
+        "Niger",
+        "Nigeria",
+        "North Korea",
+        "North Macedonia",
+        "Norway",
+        "Oman",
+        "Pakistan",
+        "Palau",
+        "Palestine",
+        "Panama",
+        "Papua New Guinea",
+        "Paraguay",
+        "Peru",
+        "Philippines",
+        "Poland",
+        "Portugal",
+        "Qatar",
+        "Romania",
+        "Russia",
+        "Rwanda",
+        "Saint Kitts and Nevis",
+        "Saint Lucia",
+        "Saint Vincent and the Grenadines",
+        "Samoa",
+        "San Marino",
+        "Sao Tome and Principe",
+        "Saudi Arabia",
+        "Senegal",
+        "Serbia",
+        "Seychelles",
+        "Sierra Leone",
+        "Singapore",
+        "Slovakia",
+        "Slovenia",
+        "Solomon Islands",
+        "Somalia",
+        "South Africa",
+        "South Korea",
+        "South Sudan",
+        "Spain",
+        "Sri Lanka",
+        "Sudan",
+        "Suriname",
+        "Sweden",
+        "Switzerland",
+        "Syria",
+        "Taiwan",
+        "Tajikistan",
+        "Tanzania",
+        "Thailand",
+        "Timor-Leste",
+        "Togo",
+        "Tonga",
+        "Trinidad and Tobago",
+        "Tunisia",
+        "Turkey",
+        "Turkmenistan",
+        "Tuvalu",
+        "Uganda",
+        "Ukraine",
+        "United Arab Emirates",
+        "United Kingdom",
+        "United States",
+        "Uruguay",
+        "Uzbekistan",
+        "Vanuatu",
+        "Vatican City",
+        "Venezuela",
+        "Vietnam",
+        "Yemen",
+        "Zambia",
+        "Zimbabwe"
+    ];
+
 
 const handleChange = (e) => {
   setFormData({
@@ -28,62 +233,76 @@ const handleChange = (e) => {
 };
 
 
+
 const handleSubmit = async (e) => {
   e.preventDefault();
 
-  try {
-    setLoading(true);
+  setSuccessMsg("");
+  setErrorMsg("");
+  setLoading(true);
 
+  try {
+	  
     const payload = {
-      subscriber_email: formData.subscriber_email,
-      subscriber_name: formData.subscriber_name,
-      subscriber_phone: formData.subscriber_phone,
-      subscriber_jobtitle: formData.subscriber_jobtitle,
+		
+      subscriber_name: formData.subscriber_name.trim(),
+      subscriber_email: formData.subscriber_email.trim(),
+      subscriber_phone: formData.subscriber_phone.trim(),
+      subscriber_jobtitle: formData.subscriber_jobtitle.trim(),
       subscriber_country: formData.subscriber_country,
       industry: formData.industry,
-      subscription_type:
-        notification === "weekly"
-          ? "Weekly Newsletter"
-          : "Monthly Newsletter",
-      Website: WEBSITE,
+      notification: notification,
+      website: WEBSITE,
     };
 
+    console.log("Subscribe Payload:", payload);
+
     const response = await axios.post(
-      `${API_URL}/subscribe?website=${WEBSITE}`,
+      `${API_URL}/subscribe?Website=${WEBSITE}`,
       payload
     );
 
-    console.log(response.data);
+    console.log("Subscribe Response:", response.data);
 
-    if (response.data.success) {
+    if (
+      response.data?.status === true ||
+      response.data?.status === 1
+    ) {
       setSuccessMsg(
-  response.data.message.charAt(0).toUpperCase() +
-  response.data.message.slice(1)
-);
+        response.data?.message || "Subscribed successfully!"
+      );
+      setErrorMsg("");
 
-     // Auto hide after 3 seconds
-  setTimeout(() => {
-    setSuccessMsg("");
-  }, 3000);
-
-  setFormData({
-    subscriber_name: "",
-    subscriber_email: "",
-    subscriber_phone: "",
-    subscriber_jobtitle: "",
-    subscriber_country: "",
-    industry: "",
-  });
+      setFormData({
+        subscriber_name: "",
+        subscriber_email: "",
+        subscriber_phone: "",
+        subscriber_jobtitle: "",
+        subscriber_country: "",
+        industry: "",
+      });
 
       setNotification("weekly");
+    } else {
+      setErrorMsg(
+        response.data?.message || "Unable to subscribe. Please try again."
+      );
     }
   } catch (error) {
-    console.log(error);
-    alert("Unable to subscribe");
+    console.error(
+      "Subscribe Error:",
+      error.response?.data || error.message
+    );
+
+    setErrorMsg(
+      error.response?.data?.message ||
+      "Unable to subscribe. Please try again."
+    );
   } finally {
     setLoading(false);
   }
 };
+
 
   return (
     <>
@@ -200,107 +419,70 @@ const handleSubmit = async (e) => {
 						)}
 						
                        <form className="form" onSubmit={handleSubmit}>
-
+					  
+						
                             <div className="row">
 
                                
                                 <div className="form-group col-md-6 mb-2">
                                     <label>Name <span className="text-danger">*</span></label>
 
-                                   <input
-									  type="text"
-									  name="subscriber_name"
-									  className="form-control"
-									  placeholder="Your Name"
-									  value={formData.subscriber_name}
-									  onChange={handleChange}
-									  required
-									/>
+                                   <input type="text" name="subscriber_name" className="form-control" placeholder="Your Name" value={formData.subscriber_name} onChange={handleChange} required />
                                 </div>
 								
 								<div className="form-group col-md-6 mb-2">
                                     <label>Email <span className="text-danger">*</span></label>
 
-                                    <input
-										  type="email"
-										  name="subscriber_email"
-										  className="form-control"
-										  placeholder="Your Email"
-										  value={formData.subscriber_email}
-										  onChange={handleChange}
-										  required
-										/>
+                                    <input type="email" name="subscriber_email" className="form-control" placeholder="Your Email" value={formData.subscriber_email} onChange={handleChange} required />
 								</div>
 								<div className="form-group col-md-6 mb-2">
                                     <label>Phone <span className="text-danger">*</span></label>
 								
-                                   <input
-										  type="text"
-										  name="subscriber_phone"
-										  className="form-control"
-										  placeholder="Your Phone"
-										  value={formData.subscriber_phone}
-										  onChange={handleChange}
-										  required
-										/>
+                                   <input type="number" name="subscriber_phone" className="form-control" placeholder="Your Phone" value={formData.subscriber_phone} onChange={handleChange} required />
                                 </div>
 								
 								 <div className="form-group col-md-6 mb-2">
                                     <label>Job Title</label>
 
-                                   <input
-										  type="text"
-										  name="subscriber_jobtitle"
-										  className="form-control"
-										  placeholder="Job Title"
-										  value={formData.subscriber_jobtitle}
-										  onChange={handleChange}
-										  
-										/>
+                                   <input type="text" name="subscriber_jobtitle" className="form-control" placeholder="Job Title" value={formData.subscriber_jobtitle} onChange={handleChange} />
                                 </div>
 								
 								
 								<div className="form-group col-md-12 mb-3">
 									<label>Your Industry</label>
 
-									<select
-										  name="industry"
-										  className="form-control"
-										  value={formData.industry}
-										  onChange={handleChange}
-										>
-										  <option value="">---------Select Industry---------</option>
-										  <option value="Healthcare">Healthcare</option>
-										  <option value="IT">IT</option>
-										  <option value="Finance">Finance</option>
-										  <option value="Education">Education</option>
-										  <option value="Manufacturing">Manufacturing</option>
-										  <option value="Retail">Retail</option>
-										</select>
+									<select name="industry" className="form-control" value={formData.industry} onChange={handleChange} >
+										<option value="">---------Select Industry---------</option>
+										<option value="Healthcare">Healthcare</option>
+										<option value="IT">IT</option>
+										<option value="Finance">Finance</option>
+										<option value="Education">Education</option>
+										<option value="Manufacturing">Manufacturing</option>
+										<option value="Retail">Retail</option>
+									</select>
 								</div>
 
 								
 								<div className="form-group col-md-12 mb-2">
 									<label>Country</label>
 
-									<select
-										  name="subscriber_country"
-										  className="form-control"
-										  value={formData.subscriber_country}
-										  onChange={handleChange}
-										  
-										>
-										  <option value="">Select Country</option>
-										  <option value="India">India</option>
-										  <option value="USA">USA</option>
-										  <option value="UK">UK</option>
-										  <option value="Canada">Canada</option>
-										  <option value="Australia">Australia</option>
-										</select>
+									    <select name="subscriber_country" className="form-control form-control-lg" value={ formData.subscriber_country } onChange={ handleChange } >
+										
+                                            <option value=""> Select Country </option>
+
+												{countries.map(
+                                                    (country) => (
+
+                                                        <option key={country} value={country} > {country} </option>
+
+                                                    )
+                                                )}
+
+                                        </select>
 								</div>
 								
 								<div className="form-group col-md-12 mb-2">
-									  <div className="row align-items-center">
+									<div className="row align-items-center">
 
 										<div className="col-md-2">
 										  <label className="fw-bold mb-0">
@@ -310,52 +492,29 @@ const handleSubmit = async (e) => {
 
 										<div className="col-md-10">
 
-										  <div className="form-check form-check-inline">
-											<input
-											  className="form-check-input"
-											  type="radio"
-											  name="notification"
-											  id="weekly"
-											  value="weekly"
-											  checked={notification === "weekly"}
-											  onChange={(e) => setNotification(e.target.value)}
-											/>
+											<div className="form-check form-check-inline">
+												<input className="form-check-input" type="radio" name="notification" id="weekly" value="weekly" checked={notification === "weekly"} onChange={(e) => setNotification(e.target.value)} />
 
-											<label className="form-check-label" htmlFor="weekly">
-											  Weekly
-											</label>
-										  </div>
+												<label className="form-check-label" htmlFor="weekly"> Weekly </label>
+											</div>
 
-										  <div className="form-check form-check-inline">
-											<input
-											  className="form-check-input"
-											  type="radio"
-											  name="notification"
-											  id="monthly"
-											  value="monthly"
-											  checked={notification === "monthly"}
-											  onChange={(e) => setNotification(e.target.value)}
-											/>
-
-											<label className="form-check-label" htmlFor="monthly">
-											  Monthly
-											</label>
-										  </div>
+											<div className="form-check form-check-inline">
+												<input className="form-check-input" type="radio" name="notification" id="monthly" value="monthly" checked={notification === "monthly"} onChange={(e) => setNotification(e.target.value)} />
+												<label className="form-check-label" htmlFor="monthly"> Monthly	</label>
+											</div>
 
 										</div>
 
-									  </div>
+									</div>
 								</div>
-
+								
 							
 								
 								<div className="form-group col-md-12 mb-4">
 
 									<div className="form-check d-flex align-items-start">
 
-										<input className="form-check-input"
-											   type="checkbox" defaultChecked
-											   id="terms" />
+										<input className="form-check-input" type="checkbox" defaultChecked id="terms" />
 
 										<label className="form-check-label terms_text ms-2" htmlFor="terms">
 
@@ -374,12 +533,15 @@ const handleSubmit = async (e) => {
 
                                 
                                 <div className="col-md-12 text-center">
-									<button
-									  type="submit"
-									  className="btn_one"
-									  disabled={loading}
-									>
-									  {loading ? "Please Wait..." : "Subscribe"}
+									<button type="submit" name="submit" id="submitButton" className="btn_one" disabled={loading} title="Submit Your Message!" >
+										  {loading ? (
+											<>
+											  <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true" ></span>
+											  Submitting...
+											</>
+										  ) : (
+											"Submit"
+										  )}
 									</button>
 
                                 </div>

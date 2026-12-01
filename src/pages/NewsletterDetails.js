@@ -16,61 +16,118 @@ function NewsletterPayForm({ newsletter, billing, userEmail, onSuccess, onError 
   const elements = useElements();
   const [busy, setBusy] = useState(false);
 
-  const handlePay = async (e) => {
-    e.preventDefault();
-    if (!stripe || !elements) return;
-    setBusy(true);
-    try {
-      const { token, error } = await stripe.createToken(
-        elements.getElement(CardElement)
-      );
-      if (error) { onError(error.message); setBusy(false); return; }
+ 
+	const handlePay = async (e) => {
+	  e.preventDefault();
 
-      const invoiceNumber = "NL-" + Date.now();
+	  if (!stripe || !elements) {
+		onError("Stripe is still loading. Please try again.");
+		return;
+	  }
 
-      const piRes = await axios.post(
-        `${API_URL}/create-payment-intent?website=${WEBSITE}`,
-        {
-          email: billing.email,
-          name: billing.name,
-          country: billing.country,
-          amount: Number(newsletter.price),
-          invoice_number: invoiceNumber,
-          stripeToken: token.id,
-        }
-      );
+	  setBusy(true);
 
-      if (!piRes.data.success) {
-        onError(piRes.data.error || "Payment failed");
-        setBusy(false);
-        return;
-      }
+	  try {
+		  
+		// 1. Create newsletter PaymentIntent
+		const paymentResponse = await axios.post(
+		  `${API_URL}/newsletter/create-payment-intent?website=${WEBSITE}`,
+		  {
+			newsletter_id: newsletter.id,
+			name: billing.name,
+			email: billing.email,
+			job_title: billing.job_title || "",
+			contact: billing.contact || "",
+		  }
+		);
 
-      const fd = new FormData();
-      fd.append("customeremail", userEmail);
-      fd.append("billingemail", billing.email);
-      fd.append("customername", billing.name);
-      fd.append("country", billing.country);
-      fd.append("zipcode", billing.zipcode || "N/A");
-      fd.append("paymentstatus", "purchased");
-      fd.append("topic", newsletter.topic);
-      fd.append("orderamount", newsletter.price);
-      fd.append("invoice_number", invoiceNumber);
-      fd.append("order_datetimezone", new Date().toUTCString());
-      fd.append("Website", WEBSITE);
+		if (
+		  !paymentResponse.data?.success ||
+		  !paymentResponse.data?.client_secret
+		) {
+		  onError(
+			paymentResponse.data?.message ||
+			"Unable to initialize payment."
+		  );
+		  return;
+		}
 
-      await axios.post(
-        `${API_URL}/newsletterorder?website=${WEBSITE}`,
-        fd,
-        { headers: { "Content-Type": "multipart/form-data" } }
-      );
+		const clientSecret = paymentResponse.data.client_secret;
 
-      onSuccess();
-    } catch {
-      onError("Payment failed. Please try again.");
-    }
-    setBusy(false);
-  };
+		// 2. Confirm card payment with Stripe
+		const result = await stripe.confirmCardPayment(
+		  clientSecret,
+		  {
+			payment_method: {
+			  card: elements.getElement(CardElement),
+			billing_details: {
+			  name: billing.name,
+			  email: billing.email,
+			address: {
+				  line1: billing.address1,
+				  city: billing.city,
+				  state: billing.state,
+				  postal_code: billing.zipcode,
+				  country: billing.country.trim().toLowerCase() === "india"
+					? "IN"
+					: billing.country.trim().toUpperCase(),
+				},
+			},
+						},
+		  }
+		);
+		
+		
+		if (result.error) {
+			
+		  onError(result.error.message || "Payment failed.");
+		  return;
+		  
+		}
+
+		if (result.paymentIntent?.status !== "succeeded") {
+		  onError("Payment has not been completed.");
+		  return;
+		}
+
+		// 3. Verify payment on the Laravel backend
+		const verifyResponse = await axios.post(
+		  `${API_URL}/newsletter/verify-payment-intent?website=${WEBSITE}`,
+		  {
+			newsletter_id: newsletter.id,
+			payment_intent_id: result.paymentIntent.id,
+			name: billing.name,
+			email: billing.email,
+			job_title: billing.job_title || "",
+			contact: billing.contact || "",
+		  }
+		);
+
+		if (!verifyResponse.data?.success) {
+		  onError(
+			verifyResponse.data?.message ||
+			"Payment verification failed. Please contact support before retrying."
+		  );
+		  return;
+		}
+
+		// 4. Show success only after backend verification
+		onSuccess();
+	  } catch (error) {
+		console.error(
+		  "Newsletter payment error:",
+		  error.response?.data || error
+		);
+
+		onError(
+		  error.response?.data?.message ||
+		  "Payment failed. Please try again."
+		);
+	  } finally {
+		setBusy(false);
+	  }
+	};
+
 
   return (
     <form onSubmit={handlePay}>
@@ -92,10 +149,12 @@ function NewsletterPayForm({ newsletter, billing, userEmail, onSuccess, onError 
 // ─────────────────────────────────────────────────────────────────────────────
 
 function NewsletterDetails() {
-  const { id } = useParams();
+  const params = useParams();
+  const slug = params.slug_url || params.slug || params.id;
   const navigate = useNavigate();
 
   const [newsletter, setNewsletter] = useState(null);
+  const [newsletterLoading, setNewsletterLoading] = useState(true);
 
   // "idle" | "login" | "billing" | "payment" | "success" | "error"
   const [step, setStep] = useState("idle");
@@ -109,7 +168,18 @@ function NewsletterDetails() {
     Name: "", Email: "", Password: "", Contact: "", UserType: "Attendee",
   });
 
-  const [billingData, setBillingData] = useState({ name: "", email: "", country: "", zipcode: "" });
+	const [billingData, setBillingData] = useState({
+	  name: "",
+	  email: "",
+	  country: "",
+	  address1: "",
+	  city: "",
+	  state: "",
+	  zipcode: "",
+	  job_title: "",
+	  contact: "",
+	});
+
   const [billingError, setBillingError] = useState("");
   const [payError, setPayError] = useState("");
 
@@ -120,15 +190,44 @@ function NewsletterDetails() {
     catch { return null; }
   };
 
+  const getNewsletterAssetUrl = (path) => {
+    if (!path) return "";
+    if (/^https?:\/\//i.test(path)) return path;
+    const backendRoot = API_URL.replace(/\/api\/?$/i, "").replace(/\/+$/, "");
+    return `${backendRoot}/${String(path).replace(/^\/+/, "")}`;
+  };
+
   useEffect(() => {
+    if (!slug) return;
+
     axios
-      .get(`${API_URL}/newsletter_panel/${id}?website=${WEBSITE}`)
+      .get(`${API_URL}/newsletters-details/${slug}?website=${WEBSITE}`)
       .then((res) => {
-        setNewsletter(res.data);
-        if (Number(res.data.price) > 0) loadStripeKey();
+
+        const record = res.data?.data;
+        if (!res.data?.status || !record) {
+          setNewsletter(null);
+          setNewsletterLoading(false);
+          return;
+        }
+
+        setNewsletter(record);
+        setNewsletterLoading(false);
+		
+        const priceValue = String(record.price ?? "").trim().toLowerCase();
+        const isPaidNewsletter = priceValue !== "free" &&
+          priceValue !== "" &&
+          Number(priceValue) > 0;
+
+        if (isPaidNewsletter) loadStripeKey();
+		
       })
-      .catch(console.log);
-  }, [id]);
+      .catch((error) => {
+        console.error("Newsletter details API error:", error.response?.data || error.message);
+        setNewsletter(null);
+        setNewsletterLoading(false);
+      });
+  }, [slug]);
 
   const loadStripeKey = async () => {
     try {
@@ -146,16 +245,26 @@ function NewsletterDetails() {
     setAuthLoading(true);
     setAuthMsg("");
     try {
-      const res = await axios.post(`${API_URL}/login`, {
+      const res = await axios.post(`${API_URL}/customer-login`, {
         Email: loginData.Email,
         Password: loginData.Password,
         UserType: loginData.UserType || "Attendee",
         Website: WEBSITE,
       });
-      if (res.data.success) {
-        sessionStorage.setItem("USERINFO", JSON.stringify(res.data.message));
-        afterAuth(res.data.message);
-      } else {
+     if (res.data.success) {
+		  const user = res.data.user || res.data.message;
+		  const token = res.data.token || res.data.api_token;
+
+		  sessionStorage.setItem("USERINFO", JSON.stringify(user));
+
+		  if (token) {
+			sessionStorage.setItem("AUTH_TOKEN", token);
+		  }
+
+		  window.dispatchEvent(new Event("authChanged"));
+		  afterAuth(user);
+		} 
+	  else {
         setAuthMsg("Invalid credentials. Please try again.");
       }
     } catch {
@@ -164,40 +273,167 @@ function NewsletterDetails() {
     setAuthLoading(false);
   };
 
-  const handleRegister = async (e) => {
+
+const handleRegister = async (e) => {
     e.preventDefault();
-    if (!registerData.Name || !registerData.Email || !registerData.Password || !registerData.Contact) {
-      setAuthMsg("Please fill all required fields.");
-      return;
+
+    console.log("========== NEWSLETTER REGISTER START ==========");
+
+    console.log("STEP 1: Register form submitted");
+    console.log("Register Data:", {
+        Name: registerData.Name,
+        Email: registerData.Email,
+        Contact: registerData.Contact,
+        UserType: registerData.UserType,
+        PasswordEntered: !!registerData.Password,
+        PasswordLength: registerData.Password?.length || 0,
+    });
+
+    // STEP 2: Validate fields
+    if (
+        !registerData.Name ||
+        !registerData.Email ||
+        !registerData.Password ||
+        !registerData.Contact
+    ) {
+        console.error("STEP 2 FAILED: Required field missing");
+
+        setAuthMsg("Please fill all required fields.");
+        return;
     }
+
+    console.log("STEP 2 SUCCESS: All required fields present");
+
     setAuthLoading(true);
     setAuthMsg("");
+
     const fd = new FormData();
+
     fd.append("Name", registerData.Name);
     fd.append("Email", registerData.Email);
     fd.append("Password", registerData.Password);
     fd.append("Contact", registerData.Contact);
     fd.append("UserType", registerData.UserType || "Attendee");
     fd.append("Website", WEBSITE);
-    try {
-      const res = await axios.post(`${API_URL}/register`, fd, {
-        headers: { "Content-Type": "multipart/form-data" },
-      });
-      if (res.data.success) {
-        sessionStorage.setItem("USERINFO", JSON.stringify(res.data.message));
-        afterAuth(res.data.message);
-      } else {
-        setAuthMsg(res.data.message || "Registration failed.");
-      }
-    } catch (err) {
-      if (err.response?.status === 203) {
-        setAuthMsg(err.response.data.message || "Email already registered. Please login.");
-      } else {
-        setAuthMsg("Registration failed. Please try again.");
-      }
+
+    // STEP 3: Check API configuration
+    console.log("STEP 3: API configuration", {
+        API_URL,
+        WEBSITE,
+        endpoint: `${API_URL}/customer-register`,
+    });
+
+    // STEP 4: Check FormData fields (password value is not logged)
+    console.log("STEP 4: FormData payload");
+
+    for (const [key, value] of fd.entries()) {
+        console.log(
+            `${key}:`,
+            key === "Password" ? "[HIDDEN]" : value
+        );
     }
-    setAuthLoading(false);
-  };
+
+    try {
+        console.log("STEP 5: Sending registration API request...");
+
+        const res = await axios.post(
+            `${API_URL}/customer-register`,
+            fd,
+            {
+                headers: {
+                    "Content-Type": "multipart/form-data",
+                },
+            }
+        );
+
+        console.log("STEP 6: API response received");
+        console.log("HTTP Status:", res.status);
+        console.log("Response Data:", res.data);
+
+        if (res.data?.success) {
+            console.log("STEP 7 SUCCESS: Registration successful");
+
+            const user = res.data.user || res.data.message;
+            const token = res.data.token || res.data.api_token;
+
+            console.log("User received:", user);
+            console.log("Token received:", !!token);
+
+            sessionStorage.setItem("USERINFO", JSON.stringify(user));
+
+            if (token) {
+                sessionStorage.setItem("AUTH_TOKEN", token);
+            }
+
+            console.log("STEP 8: Session storage updated");
+
+            window.dispatchEvent(new Event("authChanged"));
+
+            console.log("STEP 9: Calling afterAuth()");
+            afterAuth(user);
+
+            console.log("========== REGISTER FLOW COMPLETED ==========");
+        } else {
+            console.error("STEP 7 FAILED: API returned success=false");
+            console.error("API message:", res.data?.message);
+            console.error("Full response:", res.data);
+
+            setAuthMsg(
+                res.data?.message || "Registration failed."
+            );
+        }
+    } catch (err) {
+        console.error("========== REGISTER API ERROR ==========");
+        console.error("Error message:", err.message);
+        console.error("HTTP Status:", err.response?.status);
+        console.error("Response data:", err.response?.data);
+        console.error("Response headers:", err.response?.headers);
+        console.error("Request URL:", err.config?.url);
+        console.error("Request method:", err.config?.method);
+        console.error("Network request object:", err.request);
+
+        if (!err.response) {
+            console.error(
+                "NETWORK ERROR: Server unreachable, CORS issue, or request failed before a response."
+            );
+        }
+
+        const status = err.response?.status;
+        const responseData = err.response?.data;
+
+        if (status === 422) {
+            console.error("VALIDATION OR DUPLICATE EMAIL ERROR");
+
+            setAuthMsg(
+                responseData?.message ||
+                "Validation failed. Please check your details."
+            );
+        } else if (status === 203) {
+            setAuthMsg(
+                responseData?.message ||
+                "Email already registered. Please login."
+            );
+        } else if (status >= 500) {
+            console.error("SERVER ERROR: Check Laravel logs.");
+
+            setAuthMsg(
+                responseData?.message ||
+                "Server error during registration."
+            );
+        } else {
+            setAuthMsg(
+                responseData?.message ||
+                responseData?.error ||
+                "Registration failed. Please try again."
+            );
+        }
+    } finally {
+        console.log("STEP 10: Registration request finished");
+        setAuthLoading(false);
+        console.log("========== NEWSLETTER REGISTER END ==========");
+    }
+};
+
 
   const afterAuth = (user) => {
     if (pendingPaid) {
@@ -211,13 +447,17 @@ function NewsletterDetails() {
   // ── Order placement ───────────────────────────────────────────────────────
 
   const placeNewsletterOrder = async (email, name) => {
+	  
     try {
+		
       const fd = new FormData();
+	  
+	  fd.append("newsletter_id", newsletter.id);
       fd.append("customeremail", email);
       fd.append("billingemail", email);
       fd.append("customername", name || "");
       fd.append("paymentstatus", "purchased");
-      fd.append("topic", newsletter.topic);
+      fd.append("topic", newsletter.heading);
       fd.append("orderamount", "0");
       fd.append("invoice_number", "NL-" + Date.now());
       fd.append("order_datetimezone", new Date().toUTCString());
@@ -263,10 +503,18 @@ function NewsletterDetails() {
 
   const handleBillingNext = (e) => {
     e.preventDefault();
-    if (!billingData.name || !billingData.email || !billingData.country) {
-      setBillingError("Please fill Name, Email and Country.");
-      return;
-    }
+   if (
+  !billingData.name ||
+  !billingData.email ||
+  !billingData.country ||
+  !billingData.address1 ||
+  !billingData.city ||
+  !billingData.state ||
+  !billingData.zipcode
+) {
+  setBillingError("Please fill all required billing details.");
+  return;
+}
     setBillingError("");
     setPayError("");
     setStep("payment");
@@ -274,7 +522,7 @@ function NewsletterDetails() {
 
   // ─────────────────────────────────────────────────────────────────────────
 
-  if (!newsletter) {
+  if (newsletterLoading) {
     return (
       <div className="text-center py-5">
         <h4>Loading...</h4>
@@ -282,7 +530,16 @@ function NewsletterDetails() {
     );
   }
 
-  const isFree = Number(newsletter.price) === 0;
+  if (!newsletter) {
+    return (
+      <div className="text-center py-5">
+        <h4>Newsletter not found.</h4>
+      </div>
+    );
+  }
+
+  const priceText = String(newsletter.price ?? "").trim().toLowerCase();
+  const isFree = priceText === "free" || priceText === "" || Number(priceText) === 0;
   const u = getUser();
 
   return (
@@ -726,36 +983,29 @@ hr.nl-divider{ border:none; border-top:1px solid #eee; margin:14px 0; }
           <div className="newsletter-detail-card">
 
             <img
-              src={newsletter.thumbnail}
-              alt={newsletter.topic}
+              src={getNewsletterAssetUrl(newsletter.img_path)}
+              alt={newsletter.heading}
               className="newsletter-banner"
             />
 
             <div className="newsletter-content">
 
               <div className="newsletter-meta">
-                <span className="category-badge">{newsletter.category}</span>
+                <span className="category-badge">{newsletter.category_name || newsletter.category}</span>
 
                 <span className="date-badge">
                   📅{" "}
-                  {new Date(newsletter.published_at).toLocaleDateString("en-US", {
+                  {new Date(newsletter.publish_date).toLocaleDateString("en-US", {
                     month: "long",
                     day: "numeric",
                     year: "numeric",
                   })}
                 </span>
-
-                <a
-                  href={newsletter.document}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="pdf-btn"
-                >
-                  View PDF
-                </a>
+			
+               
               </div>
 
-              <h1 className="newsletter-title">{newsletter.topic}</h1>
+              <h1 className="newsletter-title">{newsletter.heading}</h1>
 
               <div
                 className="newsletter-description"
@@ -809,57 +1059,57 @@ hr.nl-divider{ border:none; border-top:1px solid #eee; margin:14px 0; }
               {/* ─────────────────────────────────────────────────────── */}
 
               <div className="newsletter-author">
-  <div className="author-row">
+				<div className="author-row">
 
-    {/* Left Side */}
-    <div className="author-left">
-      <h3>Enjoy this article?</h3>
+					{/* Left Side */}
+					<div className="author-left">
+					  <h3>Enjoy this article?</h3>
 
-      <p>Subscribe to never miss an issue.</p>
+					  <p>Subscribe to never miss an issue.</p>
 
-      <div className="author-social">
+					  <div className="author-social">
 
-        <a
-          href="https://www.linkedin.com/in/brian-edmonds-vedsu/"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <i className="bi bi-linkedin"></i>
-        </a>
+						<a
+						  href="https://www.linkedin.com/in/brian-edmonds-vedsu/"
+						  target="_blank"
+						  rel="noopener noreferrer"
+						>
+						  <i className="bi bi-linkedin"></i>
+						</a>
 
-        <a
-          href="https://www.instagram.com/iambrianedmonds/"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <i className="bi bi-instagram"></i>
-        </a>
+						<a
+						  href="https://www.instagram.com/iambrianedmonds/"
+						  target="_blank"
+						  rel="noopener noreferrer"
+						>
+						  <i className="bi bi-instagram"></i>
+						</a>
 
-      </div>
-    </div>
+					 </div>
+				</div>
+	
+					{/* Right Side */}
+				<div className="author-right">
 
-    {/* Right Side */}
-    <div className="author-right">
+				  <div className="author-image">
+					<img
+					  src="/assets/img/brianpro2.jpg"
+					  alt="Brian Edmonds"
+					/>
+				  </div>
 
-      <div className="author-image">
-        <img
-          src="/assets/img/brianpro2.jpg"
-          alt="Brian Edmonds"
-        />
-      </div>
+				  <div className="author-name">
+					Brian Edmonds
+				  </div>
 
-      <div className="author-name">
-        Brian Edmonds
-      </div>
+				  <div className="author-title">
+					Compliance Expert
+				  </div>
 
-      <div className="author-title">
-        Compliance Expert
-      </div>
+				</div>
 
-    </div>
-
-  </div>
-</div>
+			</div>
+		</div>
 
             </div>
           </div>
@@ -888,31 +1138,12 @@ hr.nl-divider{ border:none; border-top:1px solid #eee; margin:14px 0; }
 
             {modalTab === "login" ? (
               <form onSubmit={handleLogin}>
-                <input
-                  type="email"
-                  placeholder="Email"
-                  value={loginData.Email}
-                  onChange={(e) => setLoginData({ ...loginData, Email: e.target.value })}
-                  required
-                />
-                <input
-                  type="password"
-                  placeholder="Password"
-                  value={loginData.Password}
-                  onChange={(e) => setLoginData({ ...loginData, Password: e.target.value })}
-                  required
-                />
+                <input type="email" placeholder="Email" value={loginData.Email} onChange={(e) => setLoginData({ ...loginData, Email: e.target.value })} required />
+                <input type="password" placeholder="Password" value={loginData.Password} onChange={(e) => setLoginData({ ...loginData, Password: e.target.value })} required  />
+				
                 <div className="nl-usertype-row">
-                  <label>
-                    <input type="radio" name="lut" checked={loginData.UserType === "Attendee"}
-                      onChange={() => setLoginData({ ...loginData, UserType: "Attendee" })}
-                    /> Customer
-                  </label>
-                  <label>
-                    <input type="radio" name="lut" checked={loginData.UserType === "Speaker"}
-                      onChange={() => setLoginData({ ...loginData, UserType: "Speaker" })}
-                    /> Speaker
-                  </label>
+                  <label> <input type="radio" name="lut" checked={loginData.UserType === "Attendee"} onChange={() => setLoginData({ ...loginData, UserType: "Attendee" })} /> Customer </label>
+                  <label> <input type="radio" name="lut" checked={loginData.UserType === "Speaker"} onChange={() => setLoginData({ ...loginData, UserType: "Speaker" })} /> Speaker </label>
                 </div>
                 <button type="submit" disabled={authLoading} className="nl-submit">
                   {authLoading ? "Please wait..." : "Login & Continue"}
@@ -920,46 +1151,20 @@ hr.nl-divider{ border:none; border-top:1px solid #eee; margin:14px 0; }
               </form>
             ) : (
               <form onSubmit={handleRegister}>
-                <input
-                  type="text"
-                  placeholder="Full Name"
-                  value={registerData.Name}
-                  onChange={(e) => setRegisterData({ ...registerData, Name: e.target.value })}
-                  required
-                />
-                <input
-                  type="email"
-                  placeholder="Email"
-                  value={registerData.Email}
-                  onChange={(e) => setRegisterData({ ...registerData, Email: e.target.value })}
-                  required
-                />
-                <input
-                  type="password"
-                  placeholder="Password"
-                  value={registerData.Password}
-                  onChange={(e) => setRegisterData({ ...registerData, Password: e.target.value })}
-                  required
-                />
-                <input
-                  type="text"
-                  placeholder="Contact Number"
-                  value={registerData.Contact}
-                  onChange={(e) => setRegisterData({ ...registerData, Contact: e.target.value })}
-                  required
-                />
+                <input type="text" placeholder="Full Name" value={registerData.Name} onChange={(e) => setRegisterData({ ...registerData, Name: e.target.value })} required />
+				
+                <input type="email" placeholder="Email" value={registerData.Email} onChange={(e) => setRegisterData({ ...registerData, Email: e.target.value })} required />
+				
+                <input type="password" placeholder="Password" value={registerData.Password} onChange={(e) => setRegisterData({ ...registerData, Password: e.target.value })} required />
+				  
+				  
+                <input type="text" placeholder="Contact Number" value={registerData.Contact} onChange={(e) => setRegisterData({ ...registerData, Contact: e.target.value })} required />
+				
                 <div className="nl-usertype-row">
-                  <label>
-                    <input type="radio" name="rut" checked={registerData.UserType === "Attendee"}
-                      onChange={() => setRegisterData({ ...registerData, UserType: "Attendee" })}
-                    /> Customer
-                  </label>
-                  <label>
-                    <input type="radio" name="rut" checked={registerData.UserType === "Speaker"}
-                      onChange={() => setRegisterData({ ...registerData, UserType: "Speaker" })}
-                    /> Speaker
-                  </label>
+                  <label> <input type="radio" name="rut" checked={registerData.UserType === "Attendee"} onChange={() => setRegisterData({ ...registerData, UserType: "Attendee" })} /> Customer </label>
+                  <label> <input type="radio" name="rut" checked={registerData.UserType === "Speaker"} onChange={() => setRegisterData({ ...registerData, UserType: "Speaker" })} /> Speaker </label>
                 </div>
+				
                 <button type="submit" disabled={authLoading} className="nl-submit">
                   {authLoading ? "Please wait..." : "Register & Continue"}
                 </button>
@@ -1001,6 +1206,36 @@ hr.nl-divider{ border:none; border-top:1px solid #eee; margin:14px 0; }
                     onChange={(e) => setBillingData({ ...billingData, country: e.target.value })}
                     required
                   />
+				  
+				  <input
+					  type="text"
+					  placeholder="Address Line 1"
+					  value={billingData.address1}
+					  onChange={(e) =>
+						setBillingData({ ...billingData, address1: e.target.value })
+					  }
+					  required
+					/>
+
+					<input
+					  type="text"
+					  placeholder="City"
+					  value={billingData.city}
+					  onChange={(e) =>
+						setBillingData({ ...billingData, city: e.target.value })
+					  }
+					  required
+					/>
+
+					<input
+					  type="text"
+					  placeholder="State"
+					  value={billingData.state}
+					  onChange={(e) =>
+						setBillingData({ ...billingData, state: e.target.value })
+					  }
+					  required
+					/>
                   <input
                     type="text"
                     placeholder="Zip Code (optional)"

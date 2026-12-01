@@ -6,16 +6,26 @@ import { decode } from "html-entities";
 import { API_URL, WEBSITE } from "../config";
 
 
-
-
 function WebinarDetails() {
 
-  const { slug } = useParams();
-  const navigate = useNavigate();
-const [showFullBio, setShowFullBio] = useState(false);
-  const [webinar, setWebinar] = useState(null);
+	const { slug } = useParams();
+	const navigate = useNavigate();
+	const [showFullBio, setShowFullBio] = useState(false);
+	
+	
+		const webinarCacheKey = `${WEBSITE}_webinar_details_${slug}`;
+
+		const [webinar, setWebinar] = useState(() => {
+		  try {
+			const cached = sessionStorage.getItem(webinarCacheKey);
+			return cached ? JSON.parse(cached) : null;
+		  } catch {
+			return null;
+		  }
+		});
+
   
-  const [total, setTotal] = useState(0);
+	const [total, setTotal] = useState(0);
 
 	const [selected, setSelected] = useState({
 	  live: false,
@@ -42,127 +52,266 @@ const [showFullBio, setShowFullBio] = useState(false);
 	  UserType: "",
 	});
 	
-	
+	const [optionError, setOptionError] = useState("");
 
-const handleModalLogin = async (e) => {
-  e.preventDefault();
-  if (!loginData.Email || !loginData.Password) {
-    alert("Please enter email and password");
-    return;
-  }
-  try {
-    const response = await axios.post(
-      `${API_URL}/login`,
-      {
-        Email: loginData.Email,
-        Password: loginData.Password,
-        UserType: loginData.UserType,
-        Website: WEBSITE,
-      }
-    );
-    if (response.data.success) {
-      sessionStorage.setItem("USERINFO", JSON.stringify(response.data.message));
-      setShowLoginRegisterModal(false);
-      addToCart();
-    } else {
-      alert("Invalid Credentials");
-    }
-  } catch (error) {
-    alert("Login Failed");
-  }
-};
-
-const handleModalRegister = async (e) => {
-  e.preventDefault();
-  
-  if (!registerData.Name || !registerData.Email || !registerData.Password || !registerData.Contact) {
-    alert("Please fill all required fields");
-    return;
-  }
-  
-  const formData = new FormData();
-  formData.append("Name", registerData.Name);
-  formData.append("Email", registerData.Email);
-  formData.append("Password", registerData.Password);
-  formData.append("Contact", registerData.Contact);
-  formData.append("Role", registerData.Role);
-  formData.append("UserType", registerData.UserType);
-  formData.append("Website", WEBSITE);
-  
-  try {
+	const handleModalLogin = async (e) => {
+	  e.preventDefault();
 	  
-    const response = await axios.post(
-      `${API_URL}/register`,
-      formData,
-      { headers: { "Content-Type": "multipart/form-data" } }
+	  if (!loginData.Email || !loginData.Password) {
+		alert("Please enter email and password");
+		return;
+	  }
 	  
-    );
-	
-    if (response.data.success) {
-		
-      alert("Registration Successful");
-      sessionStorage.setItem("USERINFO", JSON.stringify(response.data.message));
-      setShowLoginRegisterModal(false);
-      addToCart();
-	  
-    } else {
-      alert(response.data.message || "Registration Failed");
-    }
-	
-  } catch (error) {
-    if (error.response && error.response.status === 203) {
-      alert(error.response.data.message || "User already registered");
-    } else {
-      alert("Registration Failed");
-    }
-  }
-};
-
-  useEffect(() => {
-
-    axios
-      .get(
-        `${API_URL}/webinar/${slug}?Website=${WEBSITE}`
-      )
-      .then((res) => {
-
-        console.log("WEBINAR DETAILS:", res.data);
-
-        setWebinar(res.data);
-
-		const savedSelection = sessionStorage.getItem(
-		  `selected_${res.data.id}`
+	  try {
+		  
+		const response = await axios.post(
+		  `${API_URL}/customer-login`,
+		  {
+			Email: loginData.Email,
+			Password: loginData.Password,
+			UserType: loginData.UserType,
+			Website: WEBSITE,
+		  }
 		);
+		
+		if (response.data.success) {
+			  const user = response.data.user;
 
-		if (savedSelection) {
+			  sessionStorage.setItem("USERINFO", JSON.stringify(user));
+			  sessionStorage.setItem("AUTH_TOKEN", response.data.token);
 
-		  const parsed = JSON.parse(savedSelection);
+			  window.dispatchEvent(new Event("authChanged"));
 
-		  setSelected(parsed);
+			  // Close popup after successful login
+			  setShowLoginRegisterModal(false);
 
-		  let totalAmount = 0;
+			  // Add to cart only if a training option is selected
+			  const hasSelectedOption =
+				selected.live ||
+				selected.recording ||
+				selected.download ||
+				selected.transcript;
 
-		  if (parsed.live)
-			totalAmount += Number(res.data.priceLive || 0);
+			  if (hasSelectedOption) {
+				addToCart();
+			  }
+			} else {
+			  alert(response.data.message || "Invalid Credentials");
+			}
+		
+	  } catch (error) {
+		  
+		alert("Login Failed");
+	  }
+	  
+	};
 
-		  if (parsed.recording)
-			totalAmount += Number(res.data.priceRecording || 0);
+	const handleModalRegister = async (e) => {
+		
+	  e.preventDefault();
+	  
+	  if (!registerData.Name || !registerData.Email || !registerData.Password || !registerData.Contact) 
+	  {
+		  
+		alert("Please fill all required fields");
+		return;
+		
+	  }
+	  
+	  const formData = new FormData();
+	  formData.append("Name", registerData.Name);
+	  formData.append("Email", registerData.Email);
+	  formData.append("Password", registerData.Password);
+	  formData.append("Contact", registerData.Contact);
+	  formData.append("Role", registerData.Role);
+	  formData.append("UserType", registerData.UserType);
+	  formData.append("Website", WEBSITE);
+	  
+	  try {
+		  
+		const response = await axios.post(
+		  `${API_URL}/customer-register`,
+		  formData,
+		  { headers: { "Content-Type": "multipart/form-data" } }
+		  
+		);
+		
+		if (response.data.success) 
+		{
+			  const user = response.data.user;
 
-		  if (parsed.download)
-			totalAmount += Number(res.data.priceDigitalDownload || 0);
+			  sessionStorage.setItem("USERINFO", JSON.stringify(user));
+			  sessionStorage.setItem("AUTH_TOKEN", response.data.token);
 
-		  if (parsed.transcript)
-			totalAmount += Number(res.data.priceTranscript || 0);
+			window.dispatchEvent(new Event("authChanged"));
+			 
+			 const added = addToCart();
 
-		  setTotal(totalAmount);
+			if (added) {
+			  setShowLoginRegisterModal(false);
+			}
+			  
+		} else {
+			
+		  alert(response.data.message || "Registration Failed");
+		  
+		}
+		
+	  } catch (error) {
+		  
+		if (error.response && error.response.status === 203) {
+			
+		  alert(error.response.data.message || "User already registered");
+		  
+		} else {
+			
+		  alert("Registration Failed");
+		}
+	  }
+	};
+
+
+	const showSHRM =
+  slug ===
+  "managing-remote--multistate-employees-payroll-tax--compliance-essentials-for-hr";
+
+
+useEffect(() => {
+  // 1. Load cached details immediately
+  try {
+    const cached = sessionStorage.getItem(
+      `${WEBSITE}_webinar_details_${slug}`
+    );
+
+    if (cached) {
+      const cachedWebinar = JSON.parse(cached);
+
+      if (cachedWebinar && typeof cachedWebinar === "object") {
+        setWebinar(cachedWebinar);
+      }
+    }
+  } catch (error) {
+    console.warn("Webinar cache could not be read:", error);
+  }
+
+  // 2. Fetch latest details from API
+  const getWebinarDetails = async () => {
+    try {
+      const res = await axios.get(
+        `${API_URL}/conference-details/${slug}?Website=${WEBSITE}`
+      );
+
+      console.log("WEBINAR DETAILS:", res.data);
+
+      const responseData = res.data;
+      const conference = responseData.conference || {};
+      const conferenceInfo = responseData.conference_info || {};
+
+      const trainingOptions = Array.isArray(responseData.training_options)
+        ? responseData.training_options
+        : [];
+
+      const ceuProviders = Array.isArray(responseData.ceu_providers)
+        ? responseData.ceu_providers
+        : [];
+
+      const getPrice = (optionName) => {
+        const option = trainingOptions.find(
+          (item) =>
+            String(item.name || "").trim().toLowerCase() ===
+            optionName.toLowerCase()
+        );
+
+        return Number(option?.price || 0);
+      };
+
+      const formattedWebinar = {
+        ...conference,
+        ...conferenceInfo,
+
+        id: conference.id,
+        topic: conference.conference_name || "",
+        webinar_url: conference.conference_url || "",
+        webinar_id: conference.webinar_id || "",
+        date: conference.date || "",
+        time: conference.time || "",
+        minute: conference.minute ?? 0,
+        ampm: conference.ampm || "",
+        timezone: conference.timezone || "ET",
+        duration: conference.length || 0,
+
+        speaker: conference.speaker_name || "",
+        speaker_image: conference.speaker_image || "",
+        speaker_bio: conference.speaker_desc || "",
+        category: conference.category_name || "",
+        industry: conference.category_name || "",
+
+        description: conferenceInfo.description || "",
+
+        sessionLive:
+          String(conference.type || "").toLowerCase() === "live",
+
+        priceLive: getPrice("Live Session"),
+        priceRecording: getPrice("Recording"),
+        priceDigitalDownload: getPrice("Digital Download"),
+        priceTranscript: getPrice("Transcript (PDF)"),
+
+        certificate: ceuProviders.map((cert) => ({
+          id: cert.id,
+          name: cert.title || "",
+          description: cert.description || "",
+          url: cert.logo || "",
+        })),
+      };
+
+      setWebinar(formattedWebinar);
+	  
+	  // Save latest webinar details in sessionStorage
+		try {
+		  sessionStorage.setItem(
+			`${WEBSITE}_webinar_details_${slug}`,
+			JSON.stringify(formattedWebinar)
+		  );
+		} catch (error) {
+		  console.warn("Webinar cache could not be saved:", error);
 		}
 
-      })
-      .catch((err) => {
-        console.log(err);
-      });
+      const savedSelection = sessionStorage.getItem(
+        `selected_${formattedWebinar.id}`
+      );
 
-  }, [slug]);
+      if (savedSelection) {
+        const parsed = JSON.parse(savedSelection);
+        setSelected(parsed);
+
+        let totalAmount = 0;
+
+        if (parsed.live) {
+          totalAmount += formattedWebinar.priceLive;
+        }
+
+        if (parsed.recording) {
+          totalAmount += formattedWebinar.priceRecording;
+        }
+
+        if (parsed.download) {
+          totalAmount += formattedWebinar.priceDigitalDownload;
+        }
+
+        if (parsed.transcript) {
+          totalAmount += formattedWebinar.priceTranscript;
+        }
+
+        setTotal(totalAmount);
+      }
+    } catch (error) {
+      console.error("Webinar Details API Error:", error);
+    }
+  };
+
+  getWebinarDetails();
+}, [slug]);
+
 
   if (!webinar) {
     return (
@@ -181,6 +330,7 @@ const handleModalRegister = async (e) => {
   };
 
   setSelected(updated);
+  setOptionError("");
   
   sessionStorage.setItem(
   `selected_${webinar.id}`,
@@ -211,96 +361,90 @@ const handleModalRegister = async (e) => {
 
 console.log(decode(webinar.description));
 
-const addToCart = () => {
+	const addToCart = () => {
+		  const hasSelectedOption =
+			selected.live ||
+			selected.recording ||
+			selected.download ||
+			selected.transcript;
 
-  if (total === 0) {
-    alert("Please select at least one training option");
-    return;
-  }
+		  if (!hasSelectedOption) {
+			setOptionError("Please select at least one training option");
+			return false;
+		  }
 
-  const selectedOptions = [];
+		  setOptionError("");
 
-  if (selected.live) {
-    selectedOptions.push({
-      name: "Live Session",
-      price: webinar.priceLive || 0,
-    });
-  }
+		  const selectedOptions = [];
 
-  if (selected.recording) {
-    selectedOptions.push({
-      name: "Recording",
-      price: webinar.priceRecording || 0,
-    });
-  }
+		  if (selected.live) {
+			selectedOptions.push({
+			  name: "Live Session",
+			  price: webinar.priceLive || 0,
+			});
+		  }
 
-  if (selected.download) {
-    selectedOptions.push({
-      name: "Digital Download",
-      price: webinar.priceDigitalDownload || 0,
-    });
-  }
+		  if (selected.recording) {
+			selectedOptions.push({
+			  name: "Recording",
+			  price: webinar.priceRecording || 0,
+			});
+		  }
 
-  if (selected.transcript) {
-    selectedOptions.push({
-      name: "Transcript PDF",
-      price: webinar.priceTranscript || 0,
-    });
-  }
+		  if (selected.download) {
+			selectedOptions.push({
+			  name: "Digital Download",
+			  price: webinar.priceDigitalDownload || 0,
+			});
+		  }
 
-  const cartItemsToAdd = [];
+		  if (selected.transcript) {
+			selectedOptions.push({
+			  name: "Transcript PDF",
+			  price: webinar.priceTranscript || 0,
+			});
+		  }
 
-  selectedOptions.forEach((option) => {
+		  const cartItemsToAdd = selectedOptions.map((option) => ({
+			webinarId: webinar.id,
+			webinarSlug: webinar.webinar_url,
+			title: webinar.topic,
+			speaker: webinar.speaker,
+			category: webinar.category,
+			date: webinar.date,
+			time: webinar.time,
+			duration: webinar.duration,
+			optionName: option.name,
+			price: Number(option.price),
+			quantity: 1,
+			totalPrice: Number(option.price),
+		  }));
 
-    cartItemsToAdd.push({
-      webinarId: webinar.id,
-      webinarSlug: webinar.webinar_url,
-      title: webinar.topic,
-      speaker: webinar.speaker,
-      category: webinar.category,
-	  
-	    date: webinar.date,          // ADD THIS
-    time: webinar.time,          // optional
-    duration: webinar.duration,  // optional
+		  const existingCart = JSON.parse(
+			sessionStorage.getItem("cart") || "[]"
+		  );
 
-      optionName: option.name,
-      price: Number(option.price),
+		  const updatedCart = [...existingCart];
 
-      quantity: 1,
-      totalPrice: Number(option.price),
-    });
+		  cartItemsToAdd.forEach((newItem) => {
+			const exists = updatedCart.find(
+			  (item) =>
+				item.webinarId === newItem.webinarId &&
+				item.optionName === newItem.optionName
+			);
 
-  });
-  
-  
-  const existingCart =
-    JSON.parse(sessionStorage.getItem("cart")) || [];
+			if (!exists) {
+			  updatedCart.push(newItem);
+			}
+		  });
 
-  const updatedCart = [...existingCart];
+		  sessionStorage.setItem("cart", JSON.stringify(updatedCart));
 
-	cartItemsToAdd.forEach((newItem) => {
+		  window.dispatchEvent(new Event("cartUpdated"));
 
-	  const exists = updatedCart.find(
-		(item) =>
-		  item.webinarId === newItem.webinarId &&
-		  item.optionName === newItem.optionName
-	  );
-
-	  if (!exists) {
-		updatedCart.push(newItem);
-	  }
-
-	});
-
-  sessionStorage.setItem(
-    "cart",
-    JSON.stringify(updatedCart)
-  );
-
- // alert("Added to cart successfully");
-
-  navigate("/Cart");
-};
+		  navigate("/Cart");
+		  return true;
+	};
 
   return (
   
@@ -638,13 +782,13 @@ and (max-width: 1194px) {
 					<div className="section-top-title wow fadeInRight" data-wow-duration="1s" data-wow-delay="0.3s" data-wow-offset="0">
 						<h1>{webinar.topic}</h1>
 						<ul>
-<li>
-  <span style={{ color: "#525fe1", fontWeight: "600" }}>
-    Presented by
-  </span>{" "}
-  <strong>{webinar.speaker}</strong>
-</li>
-</ul>
+							<li>
+							  <span style={{ color: "#525fe1", fontWeight: "600" }}>
+							    Presented by
+							  </span>{" "}
+							  <strong>{webinar.speaker}</strong>
+							</li>
+							</ul>
 					</div>
 				</div>
 			</div>
@@ -853,24 +997,19 @@ button.btn_one.webinar-details {
           <i className="fa fa-clock-o detail-icon"></i>
 
           <div>
- {webinar.sessionLive ? (
+			{webinar.sessionLive ? (
                 <>
             <small className="text-muted d-block">
               Time
             </small>
 
-            <strong>
+				<strong>
 
-             
-                  {new Date(`2000-01-01 ${webinar.time}`).toLocaleTimeString(
-                    "en-US",
-                    {
-                      hour:"2-digit",
-                      minute:"2-digit",
-                      hour12:true,
-                    }
-                  )} ET
-				   </strong>
+					{`${String(webinar.time || "0").padStart(2, "0")}:${String(
+									  webinar.minute ?? 0
+									).padStart(2, "0")} ${String(webinar.ampm || "").toUpperCase()}`}{" "}
+									{webinar.timezone || "ET"}
+				</strong>
                 </>
               ) : (
                 <>
@@ -881,7 +1020,7 @@ button.btn_one.webinar-details {
 				 </strong>
                 </>
               )}
-
+			
            
 
           </div>
@@ -933,9 +1072,9 @@ button.btn_one.webinar-details {
               Webinar ID
             </small>
 
-			<strong>
-			  {`${webinar.speaker_id}00${webinar.id}`.replace(/[A-Za-z_]/g, "")}
-			</strong>
+        <strong>
+		  {`${webinar.speaker_id}00${webinar.id}`.replace(/[A-Za-z_]/g, "")}
+		</strong>
 
           </div>
 
@@ -949,17 +1088,17 @@ button.btn_one.webinar-details {
 
     <div className="text-lg-end text-center">
 
-      <button
-        className="btn_one webinar-details"
-        onClick={() =>
-          window.open(
-            `/order-form/${webinar.webinar_url}`,
-            "_blank"
-          )
-        }
-      >
-        Order Form
-      </button>
+     <button
+		  className="btn_one webinar-details"
+		  onClick={() =>
+			window.open(
+			  `/order-form/${webinar.conference_url || webinar.webinar_url}`,
+			  "_blank"
+			)
+		  }
+		>
+		  Order Form
+		</button>
 
     </div>
 
@@ -967,15 +1106,62 @@ button.btn_one.webinar-details {
 
 </div>
 
-<div
-  className="webinar-description"
-  dangerouslySetInnerHTML={{
-    __html: decode(webinar.description || "").replace(
-      /(<li>[\s\S]*?<\/li>)+/g,
-      (match) => `<ul>${match}</ul>`
-    ),
-  }}
-/>					</div>
+
+{Array.isArray(webinar.certificate) &&
+  webinar.certificate.length > 0 &&
+  webinar.certificate
+    .filter(
+      (cert) =>
+        cert?.name &&
+        cert.name.toLowerCase() !== "none"
+    )
+    .map((cert, index) => (
+      <div
+        className="card shadow-sm border-0 mt-4 certificate-card mb-4"
+        key={cert.id || index}
+      >
+        <div className="card-body">
+
+          <div className="row align-items-center">
+
+            <div className="col-lg-2 col-md-3 col-sm-3 col-12 text-center mb-3 mb-md-0">
+
+              <img
+                src={cert.url}
+                alt={cert.name}
+                className="img-fluid certificate-logo"
+              />
+
+            </div>
+
+            <div className="col-lg-10 col-md-9 col-sm-9 col-12">
+
+              <div
+                className="certificate-description"
+                dangerouslySetInnerHTML={{
+                  __html: decode(cert.description || "")
+                }}
+              />
+
+            </div>
+
+          </div>
+
+        </div>
+      </div>
+    ))}
+			
+
+				<div
+				  className="webinar-description"
+				  dangerouslySetInnerHTML={{
+					__html: decode(webinar.description || "").replace(
+					  /(<li>[\s\S]*?<\/li>)+/g,
+					  (match) => `<ul>${match}</ul>`
+					),
+				  }}
+				/>	
+				</div>
                             <div className="course-details-content section-bg">
                                 <ul className="nav nav-tabs" role="tablist">
                                   
@@ -1007,24 +1193,24 @@ button.btn_one.webinar-details {
                                             </div>
 												<div className="speaker-section">
 
-  <div
-    className={`speaker-bio ${showFullBio ? "expanded" : "collapsed"}`}
-    dangerouslySetInnerHTML={{
-      __html: decode(webinar.speaker_bio || ""),
-    }}
-  />
+												  <div
+													className={`speaker-bio ${showFullBio ? "expanded" : "collapsed"}`}
+													dangerouslySetInnerHTML={{
+													  __html: decode(webinar.speaker_bio || ""),
+													}}
+												  />
 
-  {decode(webinar.speaker_bio || "").trim() !== "" && (
-    <button
-      type="button"
-      className="btn btn-link read-more-btn"
-      onClick={() => setShowFullBio(!showFullBio)}
-    >
-      {showFullBio ? "Show Less ▲" : "Read More ▼"}
-    </button>
-  )}
+												  {decode(webinar.speaker_bio || "").trim() !== "" && (
+													<button
+													  type="button"
+													  className="btn btn-link read-more-btn"
+													  onClick={() => setShowFullBio(!showFullBio)}
+													>
+													  {showFullBio ? "Show Less ▲" : "Read More ▼"}
+													</button>
+												  )}
 
-</div>
+												</div>
 
                                           
                                         </div>
@@ -1041,6 +1227,20 @@ button.btn_one.webinar-details {
 			<div className="training-header">
 				<h3>Training Options</h3>
 			</div>
+			
+			{optionError && (
+				  <div
+					className="alert alert-danger"
+					role="alert"
+					style={{
+					  marginBottom: "15px",
+					  borderRadius: "6px",
+					  fontSize: "14px",
+					}}
+				  >
+					{optionError}
+				  </div>
+				)}
 
    
 		    {webinar.sessionLive && (

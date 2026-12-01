@@ -1910,7 +1910,6 @@ margin-right: 5px;
 	border-radius: 5px;
 	margin: 0 15px;
 	
-	height:480px;
 }
 .testimonial img {
 	width: 60px;
@@ -2370,6 +2369,9 @@ font-size: 18px;
 
 .comment_form textarea {}
 @media only screen and (max-width:768px) { 
+	.testimonial {
+		height:480px;
+	}
     .comment_form textarea { width: 100% }
 }
 /*END SINGLE BLOG PAGE DESIGN*/
@@ -2770,6 +2772,7 @@ font-weight: 700;
 	color: #0b104a !important;
 	font-weight: 700;
 	font-size:20px;
+	    padding: 3px 3px 3px 8px;
 }
 .accordion-button:not(.collapsed) {
 	color:#0b104a!important;
@@ -3084,6 +3087,11 @@ section.team_area.section-padding {
     padding-bottom: 30px;
 }
 
+	.testimonial {
+	
+	height:480px;
+	}
+
 }
 
 .checkout-container {
@@ -3212,6 +3220,10 @@ a.footerinfo:hover {
 
 .col-60.d-flex.menu-60 {
     width: 55%;
+}
+	.hero-boxes {
+	right:40px;
+	
 }
 
 }
@@ -3707,3 +3719,9 @@ a.footerinfo:hover {
 }
 
 }
+
+
+	#topcontrol {
+    display: none;
+}
+
