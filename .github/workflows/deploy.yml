@@ -17,6 +17,10 @@ jobs:
           node-version: 20
 
       - name: Install and Build
+        env:
+          REACT_APP_API_URL: ${{ secrets.REACT_APP_API_URL }}
+          REACT_APP_WEBSITE: ${{ secrets.REACT_APP_WEBSITE }}
+          REACT_APP_IMAGE_URL: ${{ secrets.REACT_APP_IMAGE_URL }}
         run: |
           npm install
           CI=false npm run build
