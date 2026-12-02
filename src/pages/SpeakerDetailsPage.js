@@ -57,9 +57,7 @@ function SpeakerDetailsPage() {
       .get(`${API_URL}/speaker-details/${id}?Website=${WEBSITE}`)
       .then((res) => {
         if (!isMounted) return;
-
-        console.log("Speaker Details API:", res.data);
-
+        
         if (res.data?.status && res.data?.data) {
           const speakerData = res.data.data;
 
