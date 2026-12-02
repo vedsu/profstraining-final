@@ -21,8 +21,7 @@ useEffect(() => {
     .get(`${API_URL}/privacy-policy?Website=${WEBSITE}`)
     .then((res) => {
 		
-      console.log("PRIVACY POLICY RESPONSE:", res.data);
-
+     
       if (res.data?.status === true && res.data?.data) {
         setPrivacy(res.data.data);
       } else {
