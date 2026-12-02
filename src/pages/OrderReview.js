@@ -104,10 +104,9 @@ function OrderReview() {
     // Stripe payment
     const handleStripePayment = () => {
 		
-		console.log("Stripe button clicked");
+		
 		console.log("Order ID:", orderId);
-		console.log("Grand Total:", finalGrandTotal);
-		console.log("Stripe Active:", isStripeActive);
+		
 	
         if (paymentProcessingMethod) return;
 
