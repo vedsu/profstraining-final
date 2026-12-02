@@ -59,10 +59,7 @@ function OrderReview() {
                     `${API_URL}/payment-methods?website=${WEBSITE}`
                 );
 
-                console.log(
-                    "Payment methods response:",
-                    response.data
-                );
+                
 
                 if (
                     response.data?.success === true &&
