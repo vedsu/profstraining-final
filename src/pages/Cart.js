@@ -264,7 +264,7 @@ const savePendingOrder = async () => {
             webinars
         };
 
-        console.log("SAVE CART ORDER REQUEST:", requestBody);
+        
 
         const response = await axios.post(
             `${API_URL}/save-cart-order?website=${WEBSITE}`,
@@ -276,7 +276,7 @@ const savePendingOrder = async () => {
             }
         );
 
-        console.log("SAVE CART ORDER RESPONSE:", response.data);
+        
 
         if (
             response.data?.status !== true ||
