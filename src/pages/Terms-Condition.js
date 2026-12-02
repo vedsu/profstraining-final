@@ -20,9 +20,7 @@ useEffect(() => {
   axios
     .get(`${API_URL}/terms-conditions?Website=${WEBSITE}`)
     .then((res) => {
-		
-      console.log("Terms Conditions RESPONSE:", res.data);
-
+	
       if (res.data?.status === true && res.data?.data) {
         setTerms(res.data.data);
       } else {
