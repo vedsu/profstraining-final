@@ -201,7 +201,7 @@ useEffect(() => {
         `${API_URL}/conference-details/${slug}?Website=${WEBSITE}`
       );
 
-      console.log("WEBINAR DETAILS:", res.data);
+      
 
       const responseData = res.data;
       const conference = responseData.conference || {};
