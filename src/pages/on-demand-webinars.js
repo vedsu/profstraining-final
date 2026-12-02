@@ -21,8 +21,7 @@ const getOnDemandWebinars = async () => {
       `${API_URL}/recorded-webinar-list?Website=${WEBSITE}`
     );
 
-    console.log("Recorded Webinar API Response:", response.data);
-
+   
     const data = Array.isArray(response.data?.data)
       ? response.data.data
       : [];
@@ -34,8 +33,7 @@ const getOnDemandWebinars = async () => {
         Number(item.hide_webinar) === 1
     );
 
-    console.log("Filtered Recorded Webinars:", onDemandWebinars);
-
+   
     setWebinars(onDemandWebinars);
   } catch (error) {
     console.error(
