@@ -13,8 +13,7 @@ function About() {
 			axios
 			  .get(`${API_URL}/about-list?Website=${WEBSITE}`)
 			  .then((res) => {
-				console.log("about-list:", res.data);
-
+				
 				// Handle API response formats
 				const responseData = res.data?.data ?? res.data;
 				setAbout(
