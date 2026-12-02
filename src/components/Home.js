@@ -113,7 +113,7 @@ function Home() {
 	axios
 	  .get(`${API_URL}/speaker-list?Website=${WEBSITE}`)
 	  .then((res) => {
-		console.log("SPEAKERS API:", res.data);
+		
 
 		const speakerData = Array.isArray(res.data?.data)
 		  ? res.data.data
