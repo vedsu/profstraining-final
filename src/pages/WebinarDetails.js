@@ -359,8 +359,6 @@ useEffect(() => {
 };
 
 
-console.log(decode(webinar.description));
-
 	const addToCart = () => {
 		  const hasSelectedOption =
 			selected.live ||
