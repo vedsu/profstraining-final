@@ -22,8 +22,7 @@ function LiveWebinars() {
 		  `${API_URL}/live-webinar-list?Website=${WEBSITE}`
 		);
 
-		console.log("Live Webinar API Response:", response.data);
-
+		
 		const data = Array.isArray(response.data?.data)
 		  ? response.data.data
 		  : [];
@@ -35,8 +34,7 @@ function LiveWebinars() {
 			Number(item.hide_webinar) === 1
 		);
 
-		console.log("Filtered Live Webinars:", liveWebinars);
-
+		
 		setWebinars(liveWebinars);
 		
 	  } catch (error) {
