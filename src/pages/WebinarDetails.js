@@ -12,6 +12,27 @@ function WebinarDetails() {
 	const navigate = useNavigate();
 	const [showFullBio, setShowFullBio] = useState(false);
 	
+	const formatWebinarDate = (dateValue) => {
+    if (!dateValue) return "";
+
+    // Extract date without timezone conversion
+    const datePart = String(dateValue).substring(0, 10);
+
+    const [year, month, day] = datePart.split("-").map(Number);
+
+    if (!year || !month || !day) return "";
+
+    // Create local calendar date
+    const date = new Date(year, month - 1, day);
+
+    return date.toLocaleDateString("en-US", {
+        weekday: "long",
+        month: "long",
+        day: "numeric",
+        year: "numeric",
+    });
+};
+	
 	
 		const webinarCacheKey = `${WEBSITE}_webinar_details_${slug}`;
 
@@ -201,7 +222,7 @@ useEffect(() => {
         `${API_URL}/conference-details/${slug}?Website=${WEBSITE}`
       );
 
-      
+      console.log("WEBINAR DETAILS:", res.data);
 
       const responseData = res.data;
       const conference = responseData.conference || {};
@@ -358,6 +379,8 @@ useEffect(() => {
   setTotal(totalAmount);
 };
 
+
+console.log(decode(webinar.description));
 
 	const addToCart = () => {
 		  const hasSelectedOption =
@@ -961,14 +984,9 @@ button.btn_one.webinar-details {
             Date
           </small>
 
-          <strong>
-            {new Date(webinar.date).toLocaleDateString("en-US", {
-              weekday: "long",
-              month: "long",
-              day: "numeric",
-              year: "numeric",
-            })}
-          </strong>
+        <strong>
+    {formatWebinarDate(webinar.date)}
+</strong>
         </>
       ) : (
         <>
