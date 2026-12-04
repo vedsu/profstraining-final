@@ -547,7 +547,7 @@ function Home() {
 	  
 	<section className="home_bg hb_height"
 		style={{
-    backgroundImage: "url('/assets/img/bg/home-bg2.jpg')",
+    backgroundImage: "url('/assets/img/bg/home-backgroundimg.jpg')",
     backgroundSize: "cover",
     backgroundPosition: "center center",
   }}>
