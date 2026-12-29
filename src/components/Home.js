@@ -555,7 +555,7 @@ function Home() {
 			<div className="row">
 				<div className="col-lg-6 col-md-6 col-12">
 					<div className="hero-text-img2">
-						<img src="/assets/img/home-img1.png" className="img-fluid" alt="" />
+						<img src="/assets/img/nyoffer.png" className="img-fluid" alt="" />
 					</div>
 				</div>
 				<div className="col-lg-6 col-md-6 col-12">
